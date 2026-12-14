@@ -9,9 +9,9 @@ set(GURAT_LLVM_MAJOR 23)
 set(_gurat_llvm_install_help
   "Install the LLVM ${GURAT_LLVM_MAJOR} development packages:\n"
   "  Arch Linux:   sudo pacman -S llvm clang lld\n"
-  "  Ubuntu 24.04: sudo apt install llvm-${GURAT_LLVM_MAJOR}-dev "
-  "libclang-${GURAT_LLVM_MAJOR}-dev liblld-${GURAT_LLVM_MAJOR}-dev "
-  "(from https://apt.llvm.org)\n"
+  "  Ubuntu 24.04: sudo sh scripts/install-llvm-ubuntu.sh "
+  "(installs llvm-${GURAT_LLVM_MAJOR}-dev, libclang-${GURAT_LLVM_MAJOR}-dev "
+  "and liblld-${GURAT_LLVM_MAJOR}-dev from https://apt.llvm.org)\n"
   "If LLVM ${GURAT_LLVM_MAJOR} is in a different folder, set "
   "-DCMAKE_PREFIX_PATH=/usr/lib/llvm-${GURAT_LLVM_MAJOR} (Ubuntu) or "
   "-DLLVM_DIR=<folder with LLVMConfig.cmake>.")

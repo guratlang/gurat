@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+# The workflow only reads the repository.
+permissions:
+  contents: read
+
+# A new push to a pull request stops the old run of that pull request. Runs
+# on develop and main always finish, so that each commit there has a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CMAKE_PREFIX_PATH: /usr/lib/llvm-23
+
+jobs:
+  linux-gcc:
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 23
+        run: sudo sh scripts/install-llvm-ubuntu.sh
+      - name: Install build tools
+        run: sudo apt-get install -y --no-install-recommends ninja-build g++-14
+      - name: Debug build and tests
+        run: cmake --workflow --preset debug
+      - name: Release build and tests
+        run: cmake --workflow --preset release
+
+  linux-clang-asan:
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-23
+      CXX: clang++-23
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 23
+        run: sudo sh scripts/install-llvm-ubuntu.sh
+      - name: Install build tools
+        run: sudo apt-get install -y --no-install-recommends ninja-build
+      - name: Sanitizer build and tests
+        run: cmake --workflow --preset asan
