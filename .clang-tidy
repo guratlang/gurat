@@ -4,9 +4,9 @@
 # each finding is an error. Each check that is off has a reason. See
 # docs/coding-conventions.md.
 #
-# To turn off a check for one line, use a comment that names the check and
-# gives the reason:
-#   // NOLINT(check-name): reason
+# To turn off a check for one line, put a comment on the line before it. The
+# comment names the check and gives the reason:
+#   // NOLINTNEXTLINE(check-name): reason
 ---
 Checks:
   - -*

@@ -144,8 +144,8 @@ only to Gurat code.
 `readability`.
 
 Some checks are off. Each one has a comment with the reason in
-`.clang-tidy`. To turn off a check for one line, write a comment that
-names the check and gives the reason:
+`.clang-tidy`. To turn off a check for one line, put a comment on the line
+before it. The comment names the check and gives the reason:
 
 ```cpp
 // NOLINTNEXTLINE(bugprone-check-name): the reason

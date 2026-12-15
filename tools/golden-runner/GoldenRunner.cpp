@@ -344,9 +344,8 @@ void printUnifiedDiff(llvm::raw_ostream &OS, llvm::StringRef OldName,
     OS << " +";
     printHunkRange(OS, NewBefore - Lead, NewCount);
     OS << " @@\n";
-    for (std::size_t K = Begin; K < End; ++K) {
+    for (std::size_t K = Begin; K < End; ++K)
       printDiffLine(OS, diffMark(Edits[K].Kind), Edits[K].Line);
-    }
     OldBefore = OldBefore - Lead + OldCount;
     NewBefore = NewBefore - Lead + NewCount;
     Index = End;
