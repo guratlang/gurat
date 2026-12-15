@@ -34,6 +34,11 @@ if(REPOSITORY)
   endforeach()
 else()
   file(COPY_FILE "${SOURCE}" "${WORK}/main.cpp")
+  # Configs next to the file that turn off all checks. The check scripts
+  # must use the configs of the repository, not the configs that are
+  # nearest to the checked file.
+  file(WRITE "${WORK}/.clang-format" "DisableFormat: true\n")
+  file(WRITE "${WORK}/.clang-tidy" "Checks: '-*'\n")
 endif()
 
 set(args)
