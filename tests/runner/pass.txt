@@ -1,0 +1,8 @@
+PASS env
+PASS exit-and-stderr
+PASS expect-file
+SKIP skipped: the feature is not ready
+PASS work-folder
+PASS writes-files
+
+6 tests: 5 passed, 0 failed, 1 skipped

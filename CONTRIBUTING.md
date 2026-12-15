@@ -43,7 +43,8 @@ The project uses git flow.
 - A feature branch goes into `develop` with a squash merge. The title of
   the pull request becomes the commit message.
 - A release or hotfix branch goes into `main` with a merge commit. Then it
-  goes back into `develop`.
+  goes back into `develop`. [docs/releasing.md](docs/releasing.md) gives
+  the release steps.
 
 ## Commit messages
 
@@ -59,7 +60,8 @@ Commit messages and pull request titles are
 - Write the summary as an instruction, in lowercase, with no full stop at
   the end. For example: `feat(cli): show the toolchain version`.
 - A breaking change has `!` before the `:`, for example
-  `feat(cli)!: change the exit codes`.
+  `feat(cli)!: change the exit codes`. [ADR 0001](docs/adr/0001-versioning.md)
+  tells you which changes are breaking changes.
 
 | Type       | Use                                                      |
 | ---------- | -------------------------------------------------------- |
@@ -93,8 +95,10 @@ sh scripts/check-pr-title.sh "docs: add the glossary"
   compiler can change and the tests stay the same.
 - Most tests are golden tests. A golden test is one folder in
   `tests/golden/`, with the `gurat` command line and the expected output.
-  The [README](README.md#tests) tells you the files of a test. A new test
-  needs no C++ code.
+  The [README](README.md#tests) tells you the files of a test, the keys of
+  `test.txt` and the options of the runner. A new test needs no C++ code.
+- A test for a target that is not `native` names its targets with the
+  `targets` key.
 - When you change the output on purpose, run the golden runner with
   `--bless`. It writes the new output into the expected files. Then read
   the change with `git diff` before you commit it:
@@ -104,8 +108,9 @@ sh scripts/check-pr-title.sh "docs: add the glossary"
     --gurat build/debug/src/gurat/gurat tests/golden
   ```
 
-  Use `--filter <text>` to run only the tests whose path contains the
-  text.
+  Add `--filter <text>` to run only the tests whose path below the test
+  folder contains the text. Add `--target <name>` to run the tests for an
+  other target.
 - All tests must pass with the `debug` and the `asan` presets before you
   open a pull request.
 

@@ -1,0 +1,3 @@
+args: run.sh
+expect-file: out/prog
+expect-file: made.txt
