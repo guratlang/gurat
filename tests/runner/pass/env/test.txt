@@ -1,0 +1,3 @@
+args: run.sh
+env: GURAT_TEST_SET=a value with spaces
+env: GURAT_TEST_CLEAR=

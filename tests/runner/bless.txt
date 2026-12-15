@@ -1,0 +1,9 @@
+PASS already-passes
+BLESS bad-exit
+BLESS crlf-kept
+BLESS exit-only
+BLESS new-output
+BLESS old-output
+BLESS stdout-only
+
+7 tests: 1 passed, 6 blessed, 0 failed, 0 skipped
