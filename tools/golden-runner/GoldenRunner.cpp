@@ -15,6 +15,7 @@
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringRef.h"
+#include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/Path.h"
@@ -22,11 +23,14 @@
 #include "llvm/Support/raw_ostream.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -153,11 +157,13 @@ std::expected<RunResult, std::string> runProgram(llvm::StringRef Program,
   std::vector<llvm::StringRef> Argv;
   Argv.push_back(Program);
   for (const std::string &Arg : Spec.Args)
-    Argv.push_back(Arg);
+    Argv.emplace_back(Arg);
   // An empty string sends stdin from the null device.
-  std::optional<llvm::StringRef> Redirects[] = {llvm::StringRef(),
-                                                llvm::StringRef(StdoutPath),
-                                                llvm::StringRef(StderrPath)};
+  std::array<std::optional<llvm::StringRef>, 3> Redirects = {
+      llvm::StringRef(),
+      llvm::StringRef(StdoutPath),
+      llvm::StringRef(StderrPath),
+  };
 
   // ExecuteAndWait has no work folder argument, so the runner changes its
   // own work folder. The runner has only one thread, so this is safe.
@@ -224,7 +230,7 @@ std::vector<Edit> diffLines(llvm::ArrayRef<llvm::StringRef> Old,
   std::size_t M = New.size();
   std::vector<std::uint32_t> Table((N + 1) * (M + 1), 0);
   auto At = [&](std::size_t I, std::size_t J) -> std::uint32_t & {
-    return Table[I * (M + 1) + J];
+    return Table[(I * (M + 1)) + J];
   };
   for (std::size_t I = N; I-- > 0;)
     for (std::size_t J = M; J-- > 0;)
@@ -236,14 +242,14 @@ std::vector<Edit> diffLines(llvm::ArrayRef<llvm::StringRef> Old,
   std::size_t J = 0;
   while (I < N || J < M) {
     if (I < N && J < M && Old[I] == New[J]) {
-      Edits.push_back({EditKind::Same, Old[I]});
+      Edits.push_back({.Kind = EditKind::Same, .Line = Old[I]});
       ++I;
       ++J;
     } else if (J == M || (I < N && At(I + 1, J) >= At(I, J + 1))) {
-      Edits.push_back({EditKind::Removed, Old[I]});
+      Edits.push_back({.Kind = EditKind::Removed, .Line = Old[I]});
       ++I;
     } else {
-      Edits.push_back({EditKind::Added, New[J]});
+      Edits.push_back({.Kind = EditKind::Added, .Line = New[J]});
       ++J;
     }
   }
@@ -268,6 +274,38 @@ void printHunkRange(llvm::raw_ostream &OS, std::size_t LinesBefore,
   OS << (Count == 0 ? LinesBefore : LinesBefore + 1) << "," << Count;
 }
 
+char diffMark(EditKind Kind) {
+  switch (Kind) {
+  case EditKind::Same:
+    return ' ';
+  case EditKind::Removed:
+    return '-';
+  case EditKind::Added:
+    return '+';
+  }
+  llvm_unreachable("unknown edit kind");
+}
+
+// Find the end of the hunk that starts with the change at First. Two changes
+// go into one hunk when their context lines touch.
+std::size_t findHunkEnd(llvm::ArrayRef<Edit> Edits, std::size_t First) {
+  std::size_t LastChange = First;
+  std::size_t Scan = First;
+  while (Scan < Edits.size()) {
+    if (Edits[Scan].Kind != EditKind::Same) {
+      LastChange = Scan++;
+      continue;
+    }
+    std::size_t RunEnd = Scan;
+    while (RunEnd < Edits.size() && Edits[RunEnd].Kind == EditKind::Same)
+      ++RunEnd;
+    if (RunEnd == Edits.size() || RunEnd - Scan > 2 * DiffContext)
+      break;
+    Scan = RunEnd;
+  }
+  return std::min(Edits.size(), LastChange + 1 + DiffContext);
+}
+
 void printUnifiedDiff(llvm::raw_ostream &OS, llvm::StringRef OldName,
                       llvm::StringRef NewName, llvm::StringRef OldText,
                       llvm::StringRef NewText) {
@@ -286,24 +324,9 @@ void printUnifiedDiff(llvm::raw_ostream &OS, llvm::StringRef OldName,
       ++Index;
       continue;
     }
-    // Index is the first change of a hunk. Two changes go into one hunk
-    // when their context lines touch.
+    // Index is the first change of a hunk.
     std::size_t Begin = Index >= DiffContext ? Index - DiffContext : 0;
-    std::size_t LastChange = Index;
-    std::size_t Scan = Index;
-    while (Scan < Edits.size()) {
-      if (Edits[Scan].Kind != EditKind::Same) {
-        LastChange = Scan++;
-        continue;
-      }
-      std::size_t RunEnd = Scan;
-      while (RunEnd < Edits.size() && Edits[RunEnd].Kind == EditKind::Same)
-        ++RunEnd;
-      if (RunEnd == Edits.size() || RunEnd - Scan > 2 * DiffContext)
-        break;
-      Scan = RunEnd;
-    }
-    std::size_t End = std::min(Edits.size(), LastChange + 1 + DiffContext);
+    std::size_t End = findHunkEnd(Edits, Index);
 
     std::size_t OldCount = 0;
     std::size_t NewCount = 0;
@@ -322,11 +345,7 @@ void printUnifiedDiff(llvm::raw_ostream &OS, llvm::StringRef OldName,
     printHunkRange(OS, NewBefore - Lead, NewCount);
     OS << " @@\n";
     for (std::size_t K = Begin; K < End; ++K) {
-      const Edit &E = Edits[K];
-      char Mark = E.Kind == EditKind::Same      ? ' '
-                  : E.Kind == EditKind::Removed ? '-'
-                                                : '+';
-      printDiffLine(OS, Mark, E.Line);
+      printDiffLine(OS, diffMark(Edits[K].Kind), Edits[K].Line);
     }
     OldBefore = OldBefore - Lead + OldCount;
     NewBefore = NewBefore - Lead + NewCount;
@@ -375,7 +394,11 @@ std::string runTest(llvm::StringRef Program, const TestCase &Test) {
     return A.size() > B.size();
   });
 
-  fs::remove_directories(RunFolder);
+  // A temporary folder that stays is not a test failure, so only show a
+  // warning.
+  if (std::error_code EC = fs::remove_directories(RunFolder))
+    llvm::errs() << "warning: cannot remove '" << RunFolder
+                 << "': " << EC.message() << "\n";
   if (!Result)
     return Result.error() + "\n";
 
@@ -389,9 +412,17 @@ std::string runTest(llvm::StringRef Program, const TestCase &Test) {
     llvm::StringRef ActualName;
     std::string Actual;
   };
-  Stream Streams[] = {
-      {"stdout.txt", "actual stdout", normalize(Result->Stdout, WorkFolders)},
-      {"stderr.txt", "actual stderr", normalize(Result->Stderr, WorkFolders)},
+  std::array<Stream, 2> Streams = {
+      Stream{
+          .ExpectedFile = "stdout.txt",
+          .ActualName = "actual stdout",
+          .Actual = normalize(Result->Stdout, WorkFolders),
+      },
+      Stream{
+          .ExpectedFile = "stderr.txt",
+          .ActualName = "actual stderr",
+          .Actual = normalize(Result->Stderr, WorkFolders),
+      },
   };
   for (const Stream &S : Streams) {
     std::string Expected = ExpectedText(S.ExpectedFile);
@@ -430,7 +461,8 @@ findTests(llvm::StringRef Root) {
       continue;
     llvm::StringRef Name = llvm::StringRef(It->path()).drop_front(Root.size());
     Name = Name.ltrim(path::get_separator());
-    Tests.push_back({path::convert_to_slash(Name), It->path()});
+    Tests.push_back(
+        {.Name = path::convert_to_slash(Name), .Folder = It->path()});
   }
   if (EC)
     return std::unexpected("cannot read '" + Root.str() + "': " + EC.message());
@@ -471,13 +503,17 @@ int main(int Argc, char **Argv) {
   // The runner changes its work folder for each test, so all paths must be
   // absolute.
   llvm::SmallString<256> AbsoluteProgram(Program);
-  fs::make_absolute(AbsoluteProgram);
+  if (std::error_code EC = fs::make_absolute(AbsoluteProgram))
+    return usageError("cannot find the absolute path of '" + Program +
+                      "': " + EC.message());
 
   std::size_t Passed = 0;
   std::size_t Failed = 0;
   for (const std::string &Root : Roots) {
     llvm::SmallString<256> AbsoluteRoot(Root);
-    fs::make_absolute(AbsoluteRoot);
+    if (std::error_code EC = fs::make_absolute(AbsoluteRoot))
+      return usageError("cannot find the absolute path of '" + Root +
+                        "': " + EC.message());
     path::remove_dots(AbsoluteRoot, /*remove_dot_dot=*/true);
     auto Tests = findTests(AbsoluteRoot);
     if (!Tests)
