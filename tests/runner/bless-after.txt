@@ -1,8 +1,9 @@
 PASS already-passes
 PASS bad-exit
+PASS crlf-kept
 PASS exit-only
 PASS new-output
 PASS old-output
 PASS stdout-only
 
-6 tests: 6 passed, 0 failed, 0 skipped
+7 tests: 7 passed, 0 failed, 0 skipped

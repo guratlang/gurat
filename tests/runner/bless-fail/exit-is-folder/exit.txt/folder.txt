@@ -1,0 +1,1 @@
+This folder is in place of the file exit.txt.

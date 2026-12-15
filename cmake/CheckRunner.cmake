@@ -34,15 +34,16 @@ function(snapshot_folder Folder OutVar)
 endfunction()
 
 # Make one text with the name and the content of each expected file below
-# Folder.
+# Folder. The content is in hexadecimal, because file(READ) as text drops
+# the CR of a CRLF line end.
 function(expected_files Folder OutVar)
   file(GLOB_RECURSE Files RELATIVE "${Folder}" "${Folder}/*/stdout.txt"
        "${Folder}/*/stderr.txt" "${Folder}/*/exit.txt")
   list(SORT Files)
   set(Text "")
   foreach(File IN LISTS Files)
-    file(READ "${Folder}/${File}" Content)
-    string(APPEND Text "=== ${File}\n${Content}")
+    file(READ "${Folder}/${File}" Content HEX)
+    string(APPEND Text "=== ${File}\n${Content}\n")
   endforeach()
   set(${OutVar} "${Text}" PARENT_SCOPE)
 endfunction()

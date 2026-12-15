@@ -544,13 +544,14 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
                                              : std::to_string(Result->ExitCode) +
                                                    "\n"};
 
-  bool Differs = false;
+  // The expected files that are different, which --bless writes.
+  std::vector<const ExpectedFile *> Different;
   for (const ExpectedFile &File : Outputs) {
     std::string Expected =
         normalize(readFile(testPath(Test, File.Name)).value_or(""), {});
     if (Expected == File.Actual)
       continue;
-    Differs = true;
+    Different.push_back(&File);
     if (!Bless)
       printUnifiedDiff(OS, File.Name,
                        ("actual " + File.Name.drop_back(4)).str(), Expected,
@@ -561,11 +562,11 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
   llvm::StringRef ExitValue = llvm::StringRef(ExitText).trim();
   int ExpectedExit = 0;
   if (ExitValue.getAsInteger(10, ExpectedExit)) {
-    Differs = true;
+    Different.push_back(&Exit);
     if (!Bless)
       OS << "exit.txt: '" << ExitValue << "' is not a number\n";
   } else if (ExpectedExit != Result->ExitCode) {
-    Differs = true;
+    Different.push_back(&Exit);
     if (!Bless)
       OS << "exit code: expected " << ExpectedExit << ", got "
          << Result->ExitCode << "\n";
@@ -575,10 +576,20 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
   // expected files.
   if (!Report.empty())
     return failure(Report);
-  if (!Differs)
+  if (Different.empty())
     return {Outcome::Pass, ""};
-  for (const ExpectedFile &File : {Outputs[0], Outputs[1], Exit}) {
-    if (auto Written = writeExpectedFile(testPath(Test, File.Name), File.Actual);
+  // Check all files first, so that a test that --bless cannot write keeps
+  // all its files.
+  for (const ExpectedFile *File : Different) {
+    llvm::SmallString<256> FilePath = testPath(Test, File->Name);
+    if (fs::is_directory(FilePath) ||
+        (fs::exists(FilePath) && !fs::can_write(FilePath)))
+      return failure("--bless: cannot write '" + File->Name.str() +
+                     "': it is a folder or it is read-only\n");
+  }
+  for (const ExpectedFile *File : Different) {
+    if (auto Written =
+            writeExpectedFile(testPath(Test, File->Name), File->Actual);
         !Written)
       return failure(Written.error() + "\n");
   }
