@@ -1,0 +1,7 @@
+Gurat: easy to learn, as fast as C, from game engines to microcontrollers.
+
+Usage: gurat [options]
+
+Options:
+  --help     Show this help text.
+  --version  Show the version of the Gurat toolchain.

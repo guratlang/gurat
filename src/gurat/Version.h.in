@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+//
+// The build makes this file from Version.h.in. Do not edit the made file:
+// change the version in the top CMakeLists.txt.
+
+#ifndef GURAT_VERSION_H
+#define GURAT_VERSION_H
+
+namespace gurat {
+
+inline constexpr const char *VersionString = "@GURAT_VERSION_STRING@";
+
+} // namespace gurat
+
+#endif // GURAT_VERSION_H
