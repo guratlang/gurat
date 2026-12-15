@@ -1,5 +1,7 @@
 PASS already-passes
+PASS exit-only
 PASS new-output
 PASS old-output
+PASS stdout-only
 
-3 tests: 3 passed, 0 failed, 0 skipped
+5 tests: 5 passed, 0 failed, 0 skipped
