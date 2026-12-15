@@ -59,6 +59,7 @@
       "name": "cortex-m",
       "inherits": "base",
       "configurePreset": "cortex-m",
+      "output": { "outputOnFailure": true, "verbosity": "verbose" },
       "filter": { "include": { "label": "mps2-an386" } }
     }
   ],

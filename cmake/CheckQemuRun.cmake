@@ -35,6 +35,10 @@ execute_process(
   OUTPUT_VARIABLE stdout
   ERROR_VARIABLE stderr)
 
+# The cortex-m test preset shows the output of passing tests too, so the CI
+# log shows what the program wrote.
+message("QEMU stdout:\n${stdout}QEMU exit code: ${exit_code}")
+
 if(NOT exit_code STREQUAL EXPECTED_EXIT)
   message(FATAL_ERROR
     "The exit code is '${exit_code}', but it must be '${EXPECTED_EXIT}'.\n"

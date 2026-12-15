@@ -29,4 +29,15 @@ if(GURAT_CORTEX_M_LIBS)
   gurat_add_mps2_an386_test(c-exit-code-mps2-an386
     SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/cortex-m/exit-code.c"
     EXIT 3)
+  # The check must fail when the exit code or the output is wrong.
+  gurat_add_mps2_an386_test(c-wrong-exit-mps2-an386
+    SOURCE "${PROJECT_SOURCE_DIR}/reference/hello.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt"
+    EXIT 1
+    WILL_FAIL)
+  gurat_add_mps2_an386_test(c-wrong-output-mps2-an386
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/cortex-m/exit-code.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt"
+    EXIT 3
+    WILL_FAIL)
 endif()

@@ -12,8 +12,10 @@ set(GURAT_MPS2_AN386_LINKER_SCRIPT
   "${PROJECT_SOURCE_DIR}/targets/mps2-an386/mps2-an386.ld")
 
 set(_gurat_cortex_m_libs "${GURAT_CORTEX_M_LIBS}/lib")
+set(_gurat_cortex_m_link_inputs)
 foreach(file crt0-semihost.o libc.a libsemihost.a libclang_rt.builtins.a
              picolibc.ld)
+  list(APPEND _gurat_cortex_m_link_inputs "${_gurat_cortex_m_libs}/${file}")
   if(NOT EXISTS "${_gurat_cortex_m_libs}/${file}")
     message(FATAL_ERROR
       "GURAT_CORTEX_M_LIBS is '${GURAT_CORTEX_M_LIBS}', but "
@@ -42,9 +44,12 @@ endif()
 # script. It does not use the library layout that the Clang driver expects.
 #
 #   gurat_add_mps2_an386_test(<name> SOURCE <file>
-#                             [STDOUT <file>] [EXIT <code>])
+#                             [STDOUT <file>] [EXIT <code>] [WILL_FAIL])
+#
+# WILL_FAIL makes a test that passes only when the check fails. It proves
+# that the check can find a wrong output or a wrong exit code.
 function(gurat_add_mps2_an386_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "SOURCE;STDOUT;EXIT" "")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "WILL_FAIL" "SOURCE;STDOUT;EXIT" "")
   set(object "${CMAKE_CURRENT_BINARY_DIR}/${name}.o")
   set(elf "${CMAKE_CURRENT_BINARY_DIR}/${name}.elf")
   set(libs "${_gurat_cortex_m_libs}")
@@ -54,8 +59,10 @@ function(gurat_add_mps2_an386_test name)
             ${GURAT_MPS2_AN386_FLAGS}
             -nostdlibinc -isystem "${GURAT_CORTEX_M_LIBS}/include"
             -std=c17 -O2 -Wall -Wextra -Wpedantic -Werror
+            -MD -MF "${object}.d"
             -c "${arg_SOURCE}" -o "${object}"
     DEPENDS "${arg_SOURCE}"
+    DEPFILE "${object}.d"
     COMMENT "Building C object ${name}.o for mps2-an386"
     VERBATIM)
   add_custom_command(OUTPUT "${elf}"
@@ -64,7 +71,9 @@ function(gurat_add_mps2_an386_test name)
             "${libs}/libclang_rt.builtins.a"
             -L "${libs}" -T "${GURAT_MPS2_AN386_LINKER_SCRIPT}"
             -o "${elf}"
+    # A new build of the libraries must link the program again.
     DEPENDS "${object}" "${GURAT_MPS2_AN386_LINKER_SCRIPT}"
+            ${_gurat_cortex_m_link_inputs}
     COMMENT "Linking ${name}.elf for mps2-an386"
     VERBATIM)
   add_custom_target(${name} ALL DEPENDS "${elf}")
@@ -79,5 +88,7 @@ function(gurat_add_mps2_an386_test name)
   add_test(NAME ${name}
     COMMAND "${CMAKE_COMMAND}" ${check_args}
             -P "${PROJECT_SOURCE_DIR}/cmake/CheckQemuRun.cmake")
-  set_tests_properties(${name} PROPERTIES LABELS mps2-an386)
+  set_tests_properties(${name} PROPERTIES
+    LABELS mps2-an386
+    WILL_FAIL ${arg_WILL_FAIL})
 endfunction()
