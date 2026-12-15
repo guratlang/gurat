@@ -97,3 +97,8 @@ if(GURAT_CORTEX_M_LIBS)
     EXIT 3
     WILL_FAIL)
 endif()
+
+# Tests of the pull request title script.
+add_test(NAME pr-title
+  COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/pr-title/run.sh"
+          "${PROJECT_SOURCE_DIR}/scripts/check-pr-title.sh")
