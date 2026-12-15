@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#
+# Format rules for all C++ files. The base is the LLVM style, because Gurat
+# uses the LLVM API and follows the LLVM coding standards. See
+# docs/coding-conventions.md.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+ColumnLimit: 80
+# Include groups, in this order: the file's own header (found by clang-format
+# from the file name), Gurat headers, LLVM, Clang and LLD headers, then the
+# standard library. A blank line separates the groups.
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"(llvm|llvm-c|clang|clang-c|lld)/'
+    Priority: 2
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '^<'
+    Priority: 3
+InsertNewlineAtEOF: true

@@ -18,3 +18,29 @@ add_test(NAME golden-runner-fail
           "-DTESTS=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail"
           "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail/expected-output.txt"
           -P "${PROJECT_SOURCE_DIR}/cmake/CheckRunnerFailure.cmake")
+
+# Tests of the style check scripts. They run only when clang-format is
+# installed.
+find_program(GURAT_CLANG_FORMAT NAMES clang-format-23 clang-format)
+if(GURAT_CLANG_FORMAT)
+  set(_style "${CMAKE_CURRENT_SOURCE_DIR}/style")
+  add_test(NAME check-format-unformatted-file
+    COMMAND "${CMAKE_COMMAND}"
+            "-DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/check-format.sh"
+            "-DSOURCE=${_style}/unformatted.cpp.txt"
+            "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-format-unformatted-file"
+            -DEXPECTED_EXIT=1
+            "-DEXPECTED_OUTPUT=main\\.cpp:2:"
+            -P "${_style}/CheckStyleScript.cmake")
+  add_test(NAME check-format-all-tracked-files
+    COMMAND "${CMAKE_COMMAND}"
+            "-DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/check-format.sh"
+            "-DSOURCE=${_style}/unformatted.cpp.txt"
+            "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-format-all-tracked-files"
+            "-DREPOSITORY=${PROJECT_SOURCE_DIR}"
+            -DEXPECTED_EXIT=1
+            "-DEXPECTED_OUTPUT=src/main\\.cpp:2:"
+            -P "${_style}/CheckStyleScript.cmake")
+else()
+  message(STATUS "clang-format not found: the format script tests are off")
+endif()
