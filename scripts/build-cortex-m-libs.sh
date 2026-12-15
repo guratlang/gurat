@@ -21,6 +21,8 @@ set -eu
 
 PICOLIBC_VERSION=1.8.12
 PICOLIBC_SHA256=64e8c412e1c40fa6eb1a72d2b5cdbcbfe6ceca4cbea454edbad54557ffc747fa
+# The builtins come from this LLVM release. Any Clang 23.x can build them,
+# because the builtins ABI does not change in one major release.
 LLVM_VERSION=23.1.8
 LLVM_SHA256=3c29e3e3f31b01df916fabbbf3590bb1901e6e88f96daa1891f9722a33916433
 
@@ -31,8 +33,6 @@ if [ $# -ne 1 ]; then
   echo "usage: sh scripts/build-cortex-m-libs.sh <install-folder>" >&2
   exit 2
 fi
-mkdir -p "$1"
-prefix=$(cd "$1" && pwd)
 
 if [ -z "${LLVM_BIN:-}" ]; then
   LLVM_BIN=$(llvm-config-23 --bindir 2>/dev/null || llvm-config --bindir)
@@ -46,8 +46,20 @@ case $clang_version in
     ;;
 esac
 
+# The script removes the libraries of an earlier run, so that a failed run
+# cannot leave new and old libraries together. It removes them only in a
+# folder that has its mark file, so it cannot remove files of other programs.
+mark=.cortex-m-libs
+if [ -d "$1" ] && [ -n "$(ls -A "$1")" ] && [ ! -f "$1/$mark" ]; then
+  echo "error: $1 is not empty, and this script did not make it" >&2
+  exit 2
+fi
+mkdir -p "$1"
+prefix=$(cd "$1" && pwd)
+rm -rf "$prefix/include" "$prefix/lib" "$prefix/.work"
+touch "$prefix/$mark"
+
 work=$prefix/.work
-rm -rf "$work"
 mkdir -p "$work"
 # The work folder stays after a failure, so that the build logs are there.
 
