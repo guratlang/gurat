@@ -48,6 +48,8 @@ struct TestCase {
 
 struct TestSpec {
   std::vector<std::string> Args;
+  // Files that the program must make, relative to the work folder.
+  std::vector<std::string> ExpectFiles;
   // The reason to skip the test. No value when the test runs.
   std::optional<std::string> SkipReason;
 };
@@ -116,6 +118,13 @@ std::expected<TestSpec, std::string> parseTestFile(llvm::StringRef Text) {
       for (llvm::StringRef Part : Parts)
         Spec.Args.push_back(Part.str());
       HasArgs = true;
+      continue;
+    }
+    if (Key == "expect-file") {
+      if (Value.empty())
+        return std::unexpected(
+            std::string("test.txt: the key 'expect-file' needs a file name"));
+      Spec.ExpectFiles.push_back(Value.str());
       continue;
     }
     if (Key == "skip") {
@@ -394,12 +403,25 @@ TestResult runTest(llvm::StringRef Program, const TestCase &Test) {
     return A.size() > B.size();
   });
 
+  // Look for the expected files before the work folder is removed.
+  std::vector<llvm::StringRef> MissingFiles;
+  if (Result) {
+    for (const std::string &File : Spec->ExpectFiles) {
+      llvm::SmallString<256> FilePath(WorkFolder);
+      path::append(FilePath, File);
+      if (!fs::exists(FilePath))
+        MissingFiles.push_back(File);
+    }
+  }
+
   fs::remove_directories(RunFolder);
   if (!Result)
     return failure(Result.error() + "\n");
 
   std::string Report;
   llvm::raw_string_ostream OS(Report);
+  for (llvm::StringRef File : MissingFiles)
+    OS << "expect-file: the program did not make '" << File << "'\n";
   auto ExpectedText = [&](llvm::StringRef FileName) {
     llvm::SmallString<256> FilePath(Test.Folder);
     path::append(FilePath, FileName);

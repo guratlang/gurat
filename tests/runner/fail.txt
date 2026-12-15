@@ -27,6 +27,10 @@ FAIL different-output
  line 20
  line 21
 exit code: expected 0, got 1
+FAIL expect-file-missing
+expect-file: the program did not make 'never-made.txt'
+FAIL expect-file-without-name
+test.txt: the key 'expect-file' needs a file name
 FAIL missing-stderr
 --- stderr.txt
 +++ actual stderr
@@ -36,4 +40,4 @@ FAIL missing-stderr
 FAIL skip-without-reason
 test.txt: the key 'skip' needs a reason
 
-3 tests: 0 passed, 3 failed, 0 skipped
+5 tests: 0 passed, 5 failed, 0 skipped
