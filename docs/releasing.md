@@ -43,17 +43,17 @@ gets only fixes for the release.
 2. In the same file, set `GURAT_VERSION_LABEL` to an empty string:
    `set(GURAT_VERSION_LABEL "")`.
 3. Build, then update the expected output of the version golden test
-   (`tests/golden/cli/version/stdout.txt`) to `gurat X.Y.Z`. The golden
-   runner option `--bless` writes it for you.
+   (`tests/golden/cli/version/stdout.txt`) to `gurat X.Y.Z`. If the
+   golden runner has the option `--bless`, use it to write the file.
 4. Run all tests.
 5. Commit: `chore(release): set the version to X.Y.Z`.
 
 ### 4. Write the changelog
 
 > [!NOTE]
-> Tool to be chosen in M6. The changelog tool reads the Conventional
-> Commits on the release branch since the last `v*` tag. This step
-> gives the exact commands when the tool is chosen.
+> The project chooses the changelog tool in M6. The tool must read the
+> Conventional Commits since the last `v*` tag. When the project
+> chooses the tool, this step gets the exact commands.
 
 The changelog for `X.Y.Z` must have:
 
@@ -68,8 +68,13 @@ Commit: `docs(release): add the changelog for X.Y.Z`.
 1. Push the branch: `git push -u origin release/X.Y.Z`.
 2. Open a pull request from `release/X.Y.Z` into `main` with the title
    `chore(release): X.Y.Z`.
-3. Wait until all required CI jobs are green.
-4. Merge with **Create a merge commit**. Do not squash and do not rebase.
+3. If the pull request has a conflict (for example after a hotfix),
+   merge `origin/main` into `release/X.Y.Z`. In the version lines of
+   `CMakeLists.txt` and in the version golden test, keep `X.Y.Z` with no
+   label. Do not merge `origin/develop`: it can bring new features into
+   the release.
+4. Wait until all required CI jobs are green.
+5. Merge with **Create a merge commit**. Do not squash and do not rebase.
 
 ### 6. Tag the release
 

@@ -6,15 +6,15 @@ Gurat has one version for the full toolchain: the compiler, the standard
 library and the tools. The version follows
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). A user
 must see from the version number alone if an update can break their
-program, so the project writes down which parts are public and how each
-version number can change.
+program. Thus this ADR gives the public parts and the rules for each
+version number.
 
 ## Decision
 
 ### One version
 
 - The compiler, the standard library and the tools have the same version.
-  They are released together, as one toolchain release.
+  The project releases them together, as one toolchain release.
 - `gurat --version` writes this version, for example `gurat 0.1.0`.
 
 ### The version is in one place
@@ -62,11 +62,11 @@ are the public interfaces:
 These are not public interfaces:
 
 - The compiler internals, the AST and the IR.
-- The text of error messages and help lines.
+- The text of error messages and of the `help:` lines in diagnostics.
 - Hidden options for compiler work, for example `--dump`.
 
 An error code never changes its meaning, also in a major release. When an
-error goes away, its code is not used again.
+error goes away, the project does not use its code again.
 
 An addition is not a breaking change. Examples: a new command, a new
 option, a new target, a new error code, a new standard library function.
@@ -75,11 +75,15 @@ option, a new target, a new error code, a new standard library function.
 
 A commit with a breaking change uses `!` in its Conventional Commit type,
 for example `feat(cli)!: rename the option --out to -o`. The commit body
-or a `BREAKING CHANGE:` footer tells the user what to change. A feature
-branch goes into `develop` as one squash commit with the pull request
-title as its message, so the pull request title must have the `!` too.
+or a `BREAKING CHANGE:` footer tells the user what to change.
 
-The changelog uses the `!` to put breaking changes in their own section.
+A feature branch goes into `develop` as one squash commit. The pull
+request title and the squash commit message must both have the `!`.
+GitHub does not always use the pull request title as the squash commit
+message, so check the message in the merge dialog before the merge.
+
+The changelog tool (chosen in M6) must put the commits with `!` in their
+own section.
 
 ## Considered options
 
@@ -96,6 +100,7 @@ The changelog uses the `!` to put breaking changes in their own section.
 - A release changes two lines in `CMakeLists.txt` and the expected output
   of the version golden test. `docs/releasing.md` gives the steps.
 - Each pull request that changes a public interface must say if the
-  change breaks. The reviewer checks the `!` in the title.
+  change breaks. The reviewer checks the `!` in the title and in the
+  squash commit message.
 - Before 1.0, users must read the breaking changes section of the
   changelog before each minor update.
