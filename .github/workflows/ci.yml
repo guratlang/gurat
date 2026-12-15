@@ -54,3 +54,35 @@ jobs:
         run: sudo apt-get install -y --no-install-recommends ninja-build
       - name: Sanitizer build and tests
         run: cmake --workflow --preset asan
+
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 23
+        run: sudo sh scripts/install-llvm-ubuntu.sh
+      - name: Check the format of all C++ files
+        run: sh scripts/check-format.sh
+
+  tidy:
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-23
+      CXX: clang++-23
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 23
+        run: sudo sh scripts/install-llvm-ubuntu.sh
+      - name: Install build tools
+        run: sudo apt-get install -y --no-install-recommends ninja-build
+      # clang-tidy reads the compile commands, so the configure step is
+      # enough. Clang makes the compile commands, because clang-tidy does not
+      # know some GCC warning options.
+      - name: Configure
+        run: cmake --preset debug
+      - name: Run clang-tidy on all C++ files
+        run: sh scripts/check-tidy.sh build/debug

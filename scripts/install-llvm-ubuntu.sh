@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #
 # Install the LLVM, Clang and LLD 23 development packages from apt.llvm.org on
-# Ubuntu 24.04, with the sanitizer libraries for Clang. CI uses this script.
+# Ubuntu 24.04, with the sanitizer libraries for Clang, clang-format and
+# clang-tidy. CI uses this script.
 # Run it with sudo or as root.
 
 set -eu
@@ -32,6 +33,8 @@ echo "deb [signed-by=$KEYRING] https://apt.llvm.org/$CODENAME/ llvm-toolchain-$C
 apt-get update
 apt-get install -y --no-install-recommends \
   "clang-$LLVM_MAJOR" \
+  "clang-format-$LLVM_MAJOR" \
+  "clang-tidy-$LLVM_MAJOR" \
   "lld-$LLVM_MAJOR" \
   "libclang-rt-$LLVM_MAJOR-dev" \
   "llvm-$LLVM_MAJOR-dev" \
