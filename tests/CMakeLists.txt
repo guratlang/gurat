@@ -74,3 +74,26 @@ add_runner_test(usage-no-tests-target TESTS pass
 add_runner_test(target-native TESTS target EXPECTED target-native.txt EXIT 0)
 add_runner_test(target-mps2-an386 TESTS target EXPECTED target-mps2-an386.txt
   EXIT 0 OPTIONS --target mps2-an386)
+
+# The C programs on the QEMU board mps2-an386. They check the Cortex-M
+# libraries, the linker script and the QEMU command before the compiler can
+# make programs for this target.
+if(GURAT_CORTEX_M_LIBS)
+  gurat_add_mps2_an386_test(c-hello-mps2-an386
+    SOURCE "${PROJECT_SOURCE_DIR}/reference/hello.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt")
+  gurat_add_mps2_an386_test(c-exit-code-mps2-an386
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/cortex-m/exit-code.c"
+    EXIT 3)
+  # The check must fail when the exit code or the output is wrong.
+  gurat_add_mps2_an386_test(c-wrong-exit-mps2-an386
+    SOURCE "${PROJECT_SOURCE_DIR}/reference/hello.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt"
+    EXIT 1
+    WILL_FAIL)
+  gurat_add_mps2_an386_test(c-wrong-output-mps2-an386
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/cortex-m/exit-code.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt"
+    EXIT 3
+    WILL_FAIL)
+endif()
