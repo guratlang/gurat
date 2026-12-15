@@ -60,6 +60,13 @@ add_runner_test(bless-fail TESTS bless-fail EXPECTED bless-fail.txt EXIT 1
   OPTIONS --bless)
 add_runner_test(usage-target-unknown TESTS pass
   EXPECTED usage-target-unknown.txt EXIT 2 OPTIONS --target Native)
+# The last --gurat option wins, so this one replaces the shell.
+add_runner_test(usage-program TESTS pass EXPECTED usage-program.txt EXIT 2
+  OPTIONS --gurat /no/such/gurat)
+add_runner_test(usage-no-tests-filter TESTS pass
+  EXPECTED usage-no-tests-filter.txt EXIT 2 OPTIONS --filter no-such-test)
+add_runner_test(usage-no-tests-target TESTS pass
+  EXPECTED usage-no-tests-target.txt EXIT 2 OPTIONS --target mps2-an386)
 add_runner_test(target-native TESTS target EXPECTED target-native.txt EXIT 0)
 add_runner_test(target-mps2-an386 TESTS target EXPECTED target-mps2-an386.txt
   EXIT 0 OPTIONS --target mps2-an386)

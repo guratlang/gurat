@@ -661,6 +661,9 @@ int main(int Argc, char **Argv) {
   // absolute.
   llvm::SmallString<256> AbsoluteProgram(Program);
   fs::make_absolute(AbsoluteProgram);
+  if (!fs::can_execute(AbsoluteProgram))
+    return usageError("the program '" + Program +
+                      "' does not exist or cannot run");
 
   std::size_t Passed = 0;
   std::size_t Blessed = 0;
@@ -701,7 +704,8 @@ int main(int Argc, char **Argv) {
   }
   std::size_t Total = Passed + Blessed + Failed + Skipped;
   if (Total == 0)
-    return usageError("no tests found");
+    return usageError("no tests for target '" + Target + "'" +
+                      (Filter.empty() ? "" : " with filter '" + Filter + "'"));
 
   llvm::outs() << "\n"
                << Total << (Total == 1 ? " test: " : " tests: ") << Passed
