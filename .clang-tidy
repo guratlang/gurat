@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#
+# clang-tidy rules for all C++ files. A large set of check groups is on, and
+# each finding is an error. Each check that is off has a reason. See
+# docs/coding-conventions.md.
+#
+# To turn off a check for one line, use a comment that names the check and
+# gives the reason:
+#   // NOLINT(check-name): reason
+---
+Checks:
+  - -*
+  - bugprone-*
+  - cert-*
+  - clang-analyzer-*
+  - concurrency-*
+  - cppcoreguidelines-*
+  - llvm-*
+  - misc-*
+  - modernize-*
+  - performance-*
+  - portability-*
+  - readability-*
+
+  # Gurat follows the LLVM rule: a body of one simple statement has no
+  # braces.
+  - -readability-braces-around-statements
+
+  # Short names such as I, OS and EC are normal in LLVM code when the scope
+  # is small.
+  - -readability-identifier-length
+
+  # LLVM code does not make each local value const. The check gives many
+  # findings that do not find bugs.
+  - -misc-const-correctness
+
+  # Gurat uses the normal function syntax, the same as LLVM.
+  - -modernize-use-trailing-return-type
+
+  # Buffer sizes (SmallString<256>) and number bases (10) are clear without
+  # a name. Reviews ask for a named constant when a number has a meaning.
+  - -cppcoreguidelines-avoid-magic-numbers
+  - -readability-magic-numbers
+
+  # The fix is .at(), which throws an exception. Gurat has no exceptions, so
+  # it checks the index with assert.
+  - -cppcoreguidelines-pro-bounds-avoid-unchecked-container-access
+
+  # The lexer and the LLVM API work on character buffers with pointers, and
+  # main() reads argv.
+  - -cppcoreguidelines-pro-bounds-pointer-arithmetic
+
+  # The check finds most functions with two paths or two names. A different
+  # type for each argument costs more than it gives.
+  - -bugprone-easily-swappable-parameters
+
+  # Gurat puts all file-local functions and types in an anonymous namespace.
+  # LLVM wants static functions, but one rule for all file-local names is
+  # easier.
+  - -llvm-prefer-static-over-anonymous-namespace
+
+WarningsAsErrors: '*'
+
+# Check the Gurat headers too. The LLVM headers are SYSTEM headers, so
+# clang-tidy does not check them.
+HeaderFilterRegex: '.*/(src|tools)/.*'
+
+CheckOptions:
+  # The LLVM naming rules.
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  readability-identifier-naming.FunctionCase: camelBack
+  readability-identifier-naming.MemberCase: CamelCase
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ParameterCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  readability-identifier-naming.UnionCase: CamelCase
+  readability-identifier-naming.VariableCase: CamelCase
+  readability-identifier-naming.IgnoreMainLikeFunctions: true

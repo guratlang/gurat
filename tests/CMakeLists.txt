@@ -19,7 +19,7 @@ add_test(NAME golden-runner-fail
           "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail/expected-output.txt"
           -P "${PROJECT_SOURCE_DIR}/cmake/CheckRunnerFailure.cmake")
 
-# Tests of the style check scripts. They run only when clang-format is
+# Tests of the style check scripts. Each group runs only when its tool is
 # installed.
 find_program(GURAT_CLANG_FORMAT NAMES clang-format-23 clang-format)
 if(GURAT_CLANG_FORMAT)
@@ -53,4 +53,31 @@ if(GURAT_CLANG_FORMAT)
             -P "${_style}/CheckStyleScript.cmake")
 else()
   message(STATUS "clang-format not found: the format script tests are off")
+endif()
+
+find_program(GURAT_CLANG_TIDY NAMES clang-tidy-23 clang-tidy)
+if(GURAT_CLANG_TIDY)
+  set(_style "${CMAKE_CURRENT_SOURCE_DIR}/style")
+  add_test(NAME check-tidy-finding
+    COMMAND "${CMAKE_COMMAND}"
+            "-DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/check-tidy.sh"
+            "-DSOURCE=${_style}/tidy-finding.cpp.txt"
+            "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-tidy-finding"
+            -DCOMPILE_DATABASE=ON
+            -DEXPECTED_EXIT=1
+            "-DEXPECTED_OUTPUT=main\\.cpp:4:.*modernize-use-nullptr"
+            -P "${_style}/CheckStyleScript.cmake")
+  add_test(NAME check-tidy-wrong-version
+    COMMAND "${CMAKE_COMMAND}" -E env
+            "CLANG_TIDY=${_style}/clang-tidy-22.sh"
+            "${CMAKE_COMMAND}"
+            "-DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/check-tidy.sh"
+            "-DSOURCE=${_style}/tidy-finding.cpp.txt"
+            "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-tidy-wrong-version"
+            -DCOMPILE_DATABASE=ON
+            -DEXPECTED_EXIT=2
+            "-DEXPECTED_OUTPUT=needs clang-tidy 23.*22\\.1\\.0"
+            -P "${_style}/CheckStyleScript.cmake")
+else()
+  message(STATUS "clang-tidy not found: the tidy script tests are off")
 endif()
