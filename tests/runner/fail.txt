@@ -27,6 +27,10 @@ FAIL different-output
  line 20
  line 21
 exit code: expected 0, got 1
+FAIL env-without-equals
+test.txt: the key 'env' needs NAME=VALUE, or NAME= to remove a variable
+FAIL env-without-name
+test.txt: the key 'env' needs NAME=VALUE, or NAME= to remove a variable
 FAIL expect-file-missing
 expect-file: the program did not make 'never-made.txt'
 FAIL expect-file-without-name
@@ -40,4 +44,4 @@ FAIL missing-stderr
 FAIL skip-without-reason
 test.txt: the key 'skip' needs a reason
 
-5 tests: 0 passed, 5 failed, 0 skipped
+7 tests: 0 passed, 7 failed, 0 skipped

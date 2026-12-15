@@ -28,4 +28,7 @@ function(add_runner_test Name)
 endfunction()
 
 add_runner_test(pass TESTS pass EXPECTED pass.txt EXIT 0)
+# The example test 'env' removes one of these variables and keeps the other.
+set_tests_properties(golden-runner-pass PROPERTIES
+  ENVIRONMENT "GURAT_TEST_CLEAR=present;GURAT_TEST_KEEP=kept")
 add_runner_test(fail TESTS fail EXPECTED fail.txt EXIT 1)

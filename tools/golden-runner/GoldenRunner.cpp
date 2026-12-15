@@ -29,6 +29,9 @@
 #include <string>
 #include <vector>
 
+// The environment of the runner (POSIX).
+extern "C" char **environ;
+
 namespace {
 
 namespace fs = llvm::sys::fs;
@@ -48,6 +51,9 @@ struct TestCase {
 
 struct TestSpec {
   std::vector<std::string> Args;
+  // Changes to the environment, in order: "NAME=VALUE" sets a variable, and
+  // "NAME=" removes it.
+  std::vector<std::string> EnvChanges;
   // Files that the program must make, relative to the work folder.
   std::vector<std::string> ExpectFiles;
   // The reason to skip the test. No value when the test runs.
@@ -120,6 +126,14 @@ std::expected<TestSpec, std::string> parseTestFile(llvm::StringRef Text) {
       HasArgs = true;
       continue;
     }
+    if (Key == "env") {
+      if (!Value.contains('=') || Value.starts_with("="))
+        return std::unexpected(
+            std::string("test.txt: the key 'env' needs NAME=VALUE, or NAME= "
+                        "to remove a variable"));
+      Spec.EnvChanges.push_back(Value.str());
+      continue;
+    }
     if (Key == "expect-file") {
       if (Value.empty())
         return std::unexpected(
@@ -167,6 +181,24 @@ std::expected<void, std::string> copyFolder(llvm::StringRef From,
   return {};
 }
 
+// Make the environment for the program: the environment of the runner with
+// the changes of the test.
+std::vector<std::string>
+makeEnvironment(llvm::ArrayRef<std::string> EnvChanges) {
+  std::vector<std::string> Env;
+  for (char **Var = environ; *Var != nullptr; ++Var)
+    Env.emplace_back(*Var);
+  for (llvm::StringRef Change : EnvChanges) {
+    auto [Name, Value] = Change.split('=');
+    llvm::erase_if(Env, [&](llvm::StringRef Var) {
+      return Var.split('=').first == Name;
+    });
+    if (!Value.empty())
+      Env.push_back(Change.str());
+  }
+  return Env;
+}
+
 // Run the program in WorkFolder and collect its output.
 std::expected<RunResult, std::string>
 runProgram(llvm::StringRef Program, const TestSpec &Spec,
@@ -180,6 +212,8 @@ runProgram(llvm::StringRef Program, const TestSpec &Spec,
   Argv.push_back(Program);
   for (const std::string &Arg : Spec.Args)
     Argv.push_back(Arg);
+  std::vector<std::string> Env = makeEnvironment(Spec.EnvChanges);
+  std::vector<llvm::StringRef> EnvRefs(Env.begin(), Env.end());
   // An empty string sends stdin from the null device.
   std::optional<llvm::StringRef> Redirects[] = {
       llvm::StringRef(), llvm::StringRef(StdoutPath),
@@ -196,7 +230,7 @@ runProgram(llvm::StringRef Program, const TestSpec &Spec,
   std::string ErrorMessage;
   bool ExecutionFailed = false;
   int ExitCode = llvm::sys::ExecuteAndWait(
-      Program, Argv, /*Env=*/std::nullopt, Redirects, TimeoutSeconds,
+      Program, Argv, EnvRefs, Redirects, TimeoutSeconds,
       /*MemoryLimit=*/0, &ErrorMessage, &ExecutionFailed);
   if (std::error_code EC = fs::set_current_path(OldFolder))
     return std::unexpected("cannot go back to '" + OldFolder.str().str() +
