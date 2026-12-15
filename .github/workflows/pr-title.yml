@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#
+# Check that the pull request title is a Conventional Commit. The squash merge
+# into develop uses the title as the commit message.
+#
+# This is a separate workflow because it must also run when somebody edits
+# the title. The CI workflow does not run on an edit.
+
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+# The workflow only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the title check
+        run: sh tests/pr-title/run.sh scripts/check-pr-title.sh
+      # The title comes from the pull request author. It goes to the script
+      # in an environment variable and never into the shell command itself.
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: sh scripts/check-pr-title.sh "$TITLE"

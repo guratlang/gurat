@@ -18,3 +18,8 @@ add_test(NAME golden-runner-fail
           "-DTESTS=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail"
           "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail/expected-output.txt"
           -P "${PROJECT_SOURCE_DIR}/cmake/CheckRunnerFailure.cmake")
+
+# Tests of the pull request title check.
+add_test(NAME pr-title
+  COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/pr-title/run.sh"
+          "${PROJECT_SOURCE_DIR}/scripts/check-pr-title.sh")
