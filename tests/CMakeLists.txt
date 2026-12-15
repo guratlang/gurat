@@ -18,3 +18,15 @@ add_test(NAME golden-runner-fail
           "-DTESTS=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail"
           "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail/expected-output.txt"
           -P "${PROJECT_SOURCE_DIR}/cmake/CheckRunnerFailure.cmake")
+
+# The C programs on the QEMU board mps2-an386. They check the Cortex-M
+# libraries, the linker script and the QEMU command before the compiler can
+# make programs for this target.
+if(GURAT_CORTEX_M_LIBS)
+  gurat_add_mps2_an386_test(c-hello-mps2-an386
+    SOURCE "${PROJECT_SOURCE_DIR}/reference/hello.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt")
+  gurat_add_mps2_an386_test(c-exit-code-mps2-an386
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/cortex-m/exit-code.c"
+    EXIT 3)
+endif()
