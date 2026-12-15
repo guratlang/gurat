@@ -35,8 +35,9 @@
 #include <utility>
 #include <vector>
 
-// The environment of the runner (POSIX).
-// NOLINTNEXTLINE(readability-identifier-naming): POSIX gives this name.
+// The environment of the runner (POSIX). POSIX gives this name, and only
+// some C libraries declare it in their headers, so the runner declares it.
+// NOLINTNEXTLINE(readability-identifier-naming,readability-redundant-declaration)
 extern "C" char **environ;
 
 namespace {
