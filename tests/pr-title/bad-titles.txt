@@ -32,3 +32,13 @@ exit: 1
 error: the scope '()' is not correct
 help: write the scope in parentheses with lowercase letters, digits and '-', for example 'feat(golden-runner): add --bless'
 exit: 1
+
+== fe\cat: add the glossary
+error: unknown type 'fe\cat'
+help: use one of these types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+exit: 1
+
+== docs: add the glossary.
+error: the summary ends with a full stop
+help: remove the '.' at the end, for example 'docs: add the glossary'
+exit: 1

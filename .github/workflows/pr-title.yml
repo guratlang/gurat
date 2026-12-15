@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Test the title check
+      - name: Test the title script
         run: sh tests/pr-title/run.sh scripts/check-pr-title.sh
       # The title comes from the pull request author. It goes to the script
       # in an environment variable and never into the shell command itself.

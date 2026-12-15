@@ -3,8 +3,11 @@
 #
 # Check that a pull request title is a Conventional Commit
 # (https://www.conventionalcommits.org/en/v1.0.0/). A pull request into
-# develop is squash merged, and its title becomes the commit message, so the
-# title must follow the commit rules in CONTRIBUTING.md.
+# develop is squash merged, and its title becomes the commit message.
+#
+# The script checks the form of the title: a known type, the scope, the '!'
+# and the summary. It does not check the case of the summary. The other
+# commit rules are in CONTRIBUTING.md.
 #
 # Usage: sh check-pr-title.sh <title>
 # Exit code: 0 = good title, 1 = bad title, 2 = wrong usage.
@@ -25,9 +28,11 @@ fi
 title=$1
 
 # fail <problem> <help>
+# printf and not echo: the dash echo reads a backslash in the title as an
+# escape.
 fail() {
-  echo "error: $1" >&2
-  echo "help: $2" >&2
+  printf 'error: %s\n' "$1" >&2
+  printf 'help: %s\n' "$2" >&2
   exit 1
 }
 
@@ -71,4 +76,9 @@ summary=${title#*': '}
 case $summary in
   '' | [[:space:]]*) fail "the summary after ': ' is empty or starts with a space" \
     "write one space after ':', then the summary, for example 'docs: add the glossary'" ;;
+esac
+
+case $summary in
+  *.) fail "the summary ends with a full stop" \
+    "remove the '.' at the end, for example 'docs: add the glossary'" ;;
 esac

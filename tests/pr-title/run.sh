@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #
-# Test the pull request title check through its command line.
+# Test the pull request title script through its command line.
 #
-# - The check must accept each title in good-titles.txt, with no output.
+# - The script must accept each title in good-titles.txt, with no output.
 # - For each title in bad-titles.txt (a line that starts with "== "), the
-#   check must write the lines after the title to stderr and exit with the
-#   code on the "exit:" line.
-# - With no title, the check must write its usage and exit with 2.
+#   script must write the lines after the title to stderr. It must exit with
+#   the code on the "exit:" line.
+# - The script must not accept a title with an empty summary.
+# - With no title, the script must write its usage and exit with 2.
 #
 # Usage: sh run.sh <check script>
 
@@ -26,23 +27,35 @@ while IFS= read -r title; do
   status=0
   sh "$check" "$title" >"$work/out" 2>&1 </dev/null || status=$?
   if [ "$status" -ne 0 ] || [ -s "$work/out" ]; then
-    echo "FAIL: the check does not accept the good title '$title':" >&2
+    printf "FAIL: the script does not accept the good title '%s':\n" "$title" >&2
     cat "$work/out" >&2
     failed=1
   fi
 done <"$tests/good-titles.txt"
 
-# With no title, the check must give the usage and exit with 2.
+# With no title, the script must give the usage and exit with 2.
 status=0
 sh "$check" >"$work/out" 2>&1 </dev/null || status=$?
 if [ "$status" -ne 2 ] || ! grep -q '^usage: ' "$work/out"; then
-  echo "FAIL: with no title, the check must write the usage and exit with 2," \
+  echo "FAIL: with no title, the script must write the usage and exit with 2," \
     "but it exits with $status and writes:" >&2
   cat "$work/out" >&2
   failed=1
 fi
 
-# Run the check on each bad title, and write the results in the same form as
+# A title that ends with ': ' has an empty summary. This case is here and not
+# in bad-titles.txt, because an editor can remove the space at the end of a
+# line.
+status=0
+sh "$check" 'docs: ' >"$work/out" 2>&1 </dev/null || status=$?
+if [ "$status" -ne 1 ]; then
+  echo "FAIL: the script must not accept an empty summary, but it exits" \
+    "with $status and writes:" >&2
+  cat "$work/out" >&2
+  failed=1
+fi
+
+# Run the script on each bad title, and write the results in the same form as
 # bad-titles.txt. Then the two files must be the same.
 first=1
 sed -n 's/^== //p' "$tests/bad-titles.txt" | while IFS= read -r title; do
@@ -50,7 +63,7 @@ sed -n 's/^== //p' "$tests/bad-titles.txt" | while IFS= read -r title; do
     echo
   fi
   first=0
-  echo "== $title"
+  printf '== %s\n' "$title"
   status=0
   sh "$check" "$title" 2>&1 >/dev/null </dev/null || status=$?
   echo "exit: $status"
