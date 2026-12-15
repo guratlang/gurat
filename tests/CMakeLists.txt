@@ -50,6 +50,10 @@ add_runner_test(filter TESTS pass EXPECTED filter.txt EXIT 0
   OPTIONS --filter work)
 add_runner_test(bless TESTS bless EXPECTED bless.txt EXIT 0
   OPTIONS --bless BLESSED blessed EXPECTED_AFTER bless-after.txt)
+add_runner_test(usage-filter TESTS pass EXPECTED usage-filter.txt EXIT 2
+  OPTIONS --filter)
+add_runner_test(usage-target TESTS pass EXPECTED usage-target.txt EXIT 2
+  OPTIONS --target)
 add_runner_test(target-native TESTS target EXPECTED target-native.txt EXIT 0)
 add_runner_test(target-other TESTS target EXPECTED target-other.txt EXIT 0
   OPTIONS --target other)

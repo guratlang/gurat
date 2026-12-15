@@ -53,7 +53,7 @@ function(check_run OptionText ExpectedFile ExpectedExit CheckFolder)
   separate_arguments(Options UNIX_COMMAND "${OptionText}")
   snapshot_folder("${TESTS}" Before)
   execute_process(
-    COMMAND "${RUNNER}" ${Options} --gurat "${PROGRAM}" "${TESTS}"
+    COMMAND "${RUNNER}" --gurat "${PROGRAM}" "${TESTS}" ${Options}
     RESULT_VARIABLE ExitCode
     OUTPUT_VARIABLE Output
     ERROR_VARIABLE Output)
