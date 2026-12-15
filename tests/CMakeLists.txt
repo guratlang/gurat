@@ -7,14 +7,25 @@ add_test(NAME golden-native
 
 # Tests of the runner itself. They use the shell as the program under test,
 # so that each test can make the output that it needs with a small script.
+# Each test runs the runner on a folder of example tests and checks the exit
+# code and the report of the runner.
+#
+# add_runner_test(<name> TESTS <folder> EXPECTED <report file> EXIT <code>
+#                 [OPTIONS <runner option>...])
 find_program(GURAT_SH sh REQUIRED)
-add_test(NAME golden-runner-pass
-  COMMAND golden-runner --gurat "${GURAT_SH}"
-          "${CMAKE_CURRENT_SOURCE_DIR}/runner/pass")
-add_test(NAME golden-runner-fail
-  COMMAND "${CMAKE_COMMAND}"
-          -DRUNNER=$<TARGET_FILE:golden-runner>
-          "-DPROGRAM=${GURAT_SH}"
-          "-DTESTS=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail"
-          "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/runner/fail/expected-output.txt"
-          -P "${PROJECT_SOURCE_DIR}/cmake/CheckRunnerFailure.cmake")
+function(add_runner_test Name)
+  cmake_parse_arguments(PARSE_ARGV 1 Arg "" "TESTS;EXPECTED;EXIT" "OPTIONS")
+  list(JOIN Arg_OPTIONS " " Options)
+  add_test(NAME golden-runner-${Name}
+    COMMAND "${CMAKE_COMMAND}"
+            -DRUNNER=$<TARGET_FILE:golden-runner>
+            "-DPROGRAM=${GURAT_SH}"
+            "-DTESTS=${CMAKE_CURRENT_SOURCE_DIR}/runner/${Arg_TESTS}"
+            "-DOPTIONS=${Options}"
+            "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/runner/${Arg_EXPECTED}"
+            -DEXIT=${Arg_EXIT}
+            -P "${PROJECT_SOURCE_DIR}/cmake/CheckRunner.cmake")
+endfunction()
+
+add_runner_test(pass TESTS pass EXPECTED pass.txt EXIT 0)
+add_runner_test(fail TESTS fail EXPECTED fail.txt EXIT 1)
