@@ -33,5 +33,7 @@ FAIL missing-stderr
 @@ -0,0 +1 @@
 +unexpected
 \ No newline at end of file
+FAIL skip-without-reason
+test.txt: the key 'skip' needs a reason
 
-2 tests: 0 passed, 2 failed
+3 tests: 0 passed, 3 failed, 0 skipped

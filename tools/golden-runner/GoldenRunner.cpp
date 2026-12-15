@@ -48,6 +48,16 @@ struct TestCase {
 
 struct TestSpec {
   std::vector<std::string> Args;
+  // The reason to skip the test. No value when the test runs.
+  std::optional<std::string> SkipReason;
+};
+
+enum class Outcome : std::uint8_t { Pass, Fail, Skip };
+
+struct TestResult {
+  Outcome Kind;
+  // The failure report, or the reason to skip the test.
+  std::string Report;
 };
 
 struct RunResult {
@@ -106,6 +116,13 @@ std::expected<TestSpec, std::string> parseTestFile(llvm::StringRef Text) {
       for (llvm::StringRef Part : Parts)
         Spec.Args.push_back(Part.str());
       HasArgs = true;
+      continue;
+    }
+    if (Key == "skip") {
+      if (Value.empty())
+        return std::unexpected(
+            std::string("test.txt: the key 'skip' needs a reason"));
+      Spec.SkipReason = Value.str();
       continue;
     }
     return std::unexpected("test.txt: unknown key '" + Key.str() + "'");
@@ -334,27 +351,29 @@ void printUnifiedDiff(llvm::raw_ostream &OS, llvm::StringRef OldName,
   }
 }
 
-// Run one test. Return the failure report, or an empty string when the test
-// passed.
-std::string runTest(llvm::StringRef Program, const TestCase &Test) {
-  std::string Report;
-  llvm::raw_string_ostream OS(Report);
+TestResult failure(std::string Report) {
+  return {Outcome::Fail, std::move(Report)};
+}
 
+// Run one test.
+TestResult runTest(llvm::StringRef Program, const TestCase &Test) {
   llvm::SmallString<256> TestFile(Test.Folder);
   path::append(TestFile, "test.txt");
   std::optional<std::string> TestText = readFile(TestFile);
   if (!TestText)
-    return "cannot read '" + TestFile.str().str() + "'\n";
+    return failure("cannot read '" + TestFile.str().str() + "'\n");
   auto Spec = parseTestFile(*TestText);
   if (!Spec)
-    return Spec.error() + "\n";
+    return failure(Spec.error() + "\n");
+  if (Spec->SkipReason)
+    return {Outcome::Skip, *Spec->SkipReason};
 
   llvm::SmallString<256> TempRoot;
   path::system_temp_directory(/*ErasedOnReboot=*/true, TempRoot);
   path::append(TempRoot, "gurat-golden");
   llvm::SmallString<256> RunFolder;
   if (std::error_code EC = fs::createUniqueDirectory(TempRoot, RunFolder))
-    return "cannot make a temporary folder: " + EC.message() + "\n";
+    return failure("cannot make a temporary folder: " + EC.message() + "\n");
   llvm::SmallString<256> WorkFolder(RunFolder);
   path::append(WorkFolder, "work");
 
@@ -377,8 +396,10 @@ std::string runTest(llvm::StringRef Program, const TestCase &Test) {
 
   fs::remove_directories(RunFolder);
   if (!Result)
-    return Result.error() + "\n";
+    return failure(Result.error() + "\n");
 
+  std::string Report;
+  llvm::raw_string_ostream OS(Report);
   auto ExpectedText = [&](llvm::StringRef FileName) {
     llvm::SmallString<256> FilePath(Test.Folder);
     path::append(FilePath, FileName);
@@ -410,7 +431,7 @@ std::string runTest(llvm::StringRef Program, const TestCase &Test) {
   if (ExpectedExit != Result->ExitCode)
     OS << "exit code: expected " << ExpectedExit << ", got "
        << Result->ExitCode << "\n";
-  return Report;
+  return {Report.empty() ? Outcome::Pass : Outcome::Fail, Report};
 }
 
 // Find all test folders (folders with a test.txt file) below Root.
@@ -476,6 +497,7 @@ int main(int Argc, char **Argv) {
 
   std::size_t Passed = 0;
   std::size_t Failed = 0;
+  std::size_t Skipped = 0;
   for (const std::string &Root : Roots) {
     llvm::SmallString<256> AbsoluteRoot(Root);
     fs::make_absolute(AbsoluteRoot);
@@ -484,21 +506,29 @@ int main(int Argc, char **Argv) {
     if (!Tests)
       return usageError(Tests.error());
     for (const TestCase &Test : *Tests) {
-      std::string Report = runTest(AbsoluteProgram, Test);
-      if (Report.empty()) {
+      TestResult Result = runTest(AbsoluteProgram, Test);
+      switch (Result.Kind) {
+      case Outcome::Pass:
         llvm::outs() << "PASS " << Test.Name << "\n";
         ++Passed;
-      } else {
-        llvm::outs() << "FAIL " << Test.Name << "\n" << Report;
+        break;
+      case Outcome::Fail:
+        llvm::outs() << "FAIL " << Test.Name << "\n" << Result.Report;
         ++Failed;
+        break;
+      case Outcome::Skip:
+        llvm::outs() << "SKIP " << Test.Name << ": " << Result.Report << "\n";
+        ++Skipped;
+        break;
       }
     }
   }
-  if (Passed + Failed == 0)
+  std::size_t Total = Passed + Failed + Skipped;
+  if (Total == 0)
     return usageError("no tests found");
 
   llvm::outs() << "\n"
-               << Passed + Failed << " tests: " << Passed << " passed, "
-               << Failed << " failed\n";
+               << Total << " tests: " << Passed << " passed, " << Failed
+               << " failed, " << Skipped << " skipped\n";
   return Failed == 0 ? 0 : 1;
 }
