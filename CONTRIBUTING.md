@@ -66,7 +66,7 @@ Commit messages and pull request titles are
 | `feat`     | A new feature that a user can see.                       |
 | `fix`      | A bug fix.                                               |
 | `perf`     | A change that makes the compiler or the programs faster or smaller. |
-| `refactor` | A change to the code that does not change the behaviour. |
+| `refactor` | A change to the code that does not change the behavior. |
 | `test`     | A new or changed test only.                              |
 | `docs`     | Documentation only.                                      |
 | `build`    | The build files, for example CMake.                      |
@@ -75,8 +75,10 @@ Commit messages and pull request titles are
 | `chore`    | Other work, for example a release.                       |
 | `revert`   | Undo an earlier commit.                                  |
 
-The `pr-title` CI job checks the pull request title. To check a title on
-your machine:
+The `pr-title` CI job checks the form of the pull request title: a known
+type, the scope, the `!`, one space after `:`, and no full stop at the end.
+It does not check the case of the summary. To check a title on your
+machine:
 
 ```sh
 sh scripts/check-pr-title.sh "docs: add the glossary"

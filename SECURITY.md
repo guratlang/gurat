@@ -39,7 +39,7 @@ fixes. After the first release, only the latest release gets security fixes.
 
 These are security problems:
 
-- The compiler removes a check that the language promises, so that a Gurat
+- The compiler removes a check that the language promises. Then a Gurat
   program in a checked build mode can read or write memory that it must not.
 - A problem in the CI workflows or the release files that lets somebody
   change the code or the programs that users get.
