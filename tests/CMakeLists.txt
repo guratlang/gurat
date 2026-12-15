@@ -41,6 +41,16 @@ if(GURAT_CLANG_FORMAT)
             -DEXPECTED_EXIT=1
             "-DEXPECTED_OUTPUT=src/main\\.cpp:2:"
             -P "${_style}/CheckStyleScript.cmake")
+  add_test(NAME check-format-wrong-version
+    COMMAND "${CMAKE_COMMAND}" -E env
+            "CLANG_FORMAT=${_style}/clang-format-22.sh"
+            "${CMAKE_COMMAND}"
+            "-DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/check-format.sh"
+            "-DSOURCE=${_style}/unformatted.cpp.txt"
+            "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/check-format-wrong-version"
+            -DEXPECTED_EXIT=2
+            "-DEXPECTED_OUTPUT=needs clang-format 23.*22\\.1\\.0"
+            -P "${_style}/CheckStyleScript.cmake")
 else()
   message(STATUS "clang-format not found: the format script tests are off")
 endif()
