@@ -136,15 +136,15 @@ std::expected<void, std::string> copyFolder(llvm::StringRef From,
                              "': " + EC.message());
   }
   if (EC)
-    return std::unexpected("cannot read '" + From.str() + "': " +
-                           EC.message());
+    return std::unexpected("cannot read '" + From.str() + "': " + EC.message());
   return {};
 }
 
 // Run the program in WorkFolder and collect its output.
-std::expected<RunResult, std::string>
-runProgram(llvm::StringRef Program, const TestSpec &Spec,
-           llvm::StringRef RunFolder, llvm::StringRef WorkFolder) {
+std::expected<RunResult, std::string> runProgram(llvm::StringRef Program,
+                                                 const TestSpec &Spec,
+                                                 llvm::StringRef RunFolder,
+                                                 llvm::StringRef WorkFolder) {
   llvm::SmallString<256> StdoutPath(RunFolder);
   path::append(StdoutPath, "stdout");
   llvm::SmallString<256> StderrPath(RunFolder);
@@ -155,9 +155,9 @@ runProgram(llvm::StringRef Program, const TestSpec &Spec,
   for (const std::string &Arg : Spec.Args)
     Argv.push_back(Arg);
   // An empty string sends stdin from the null device.
-  std::optional<llvm::StringRef> Redirects[] = {
-      llvm::StringRef(), llvm::StringRef(StdoutPath),
-      llvm::StringRef(StderrPath)};
+  std::optional<llvm::StringRef> Redirects[] = {llvm::StringRef(),
+                                                llvm::StringRef(StdoutPath),
+                                                llvm::StringRef(StderrPath)};
 
   // ExecuteAndWait has no work folder argument, so the runner changes its
   // own work folder. The runner has only one thread, so this is safe.
@@ -182,8 +182,8 @@ runProgram(llvm::StringRef Program, const TestSpec &Spec,
   // ExecuteAndWait gives a negative value when the program crashed or ran
   // too long. A real exit code is never negative.
   if (ExitCode < 0)
-    return std::unexpected("'" + Program.str() + "' did not finish: " +
-                           ErrorMessage);
+    return std::unexpected("'" + Program.str() +
+                           "' did not finish: " + ErrorMessage);
 
   RunResult Result;
   Result.Stdout = readFile(StdoutPath).value_or("");
@@ -408,8 +408,8 @@ std::string runTest(llvm::StringRef Program, const TestCase &Test) {
          << "' is not a number\n";
   }
   if (ExpectedExit != Result->ExitCode)
-    OS << "exit code: expected " << ExpectedExit << ", got "
-       << Result->ExitCode << "\n";
+    OS << "exit code: expected " << ExpectedExit << ", got " << Result->ExitCode
+       << "\n";
   return Report;
 }
 
@@ -433,8 +433,7 @@ findTests(llvm::StringRef Root) {
     Tests.push_back({path::convert_to_slash(Name), It->path()});
   }
   if (EC)
-    return std::unexpected("cannot read '" + Root.str() +
-                           "': " + EC.message());
+    return std::unexpected("cannot read '" + Root.str() + "': " + EC.message());
   llvm::sort(Tests, [](const TestCase &A, const TestCase &B) {
     return A.Name < B.Name;
   });
