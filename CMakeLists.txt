@@ -23,6 +23,14 @@ list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 include(GuratLLVM)
 include(GuratCompileOptions)
 
+# The install folder of scripts/build-cortex-m-libs.sh. When it is set, the
+# tests also run programs on the QEMU board mps2-an386.
+set(GURAT_CORTEX_M_LIBS "" CACHE PATH
+  "Folder with the Cortex-M target libraries (empty: no Cortex-M tests)")
+if(GURAT_CORTEX_M_LIBS)
+  include(GuratCortexM)
+endif()
+
 add_subdirectory(src)
 add_subdirectory(tools)
 
