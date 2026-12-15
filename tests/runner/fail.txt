@@ -33,8 +33,14 @@ FAIL env-without-name
 test.txt: the key 'env' needs NAME=VALUE, or NAME= to remove a variable
 FAIL exit-not-a-number
 exit.txt: 'zero' is not a number
+FAIL expect-file-absolute
+test.txt: the key 'expect-file' needs a path in the work folder, not '/tmp/outside.txt'
+FAIL expect-file-already-there
+expect-file: 'made.txt' is already in the test folder
 FAIL expect-file-missing
 expect-file: the program did not make 'never-made.txt'
+FAIL expect-file-outside
+test.txt: the key 'expect-file' needs a path in the work folder, not 'out/../../outside.txt'
 FAIL expect-file-without-name
 test.txt: the key 'expect-file' needs a file name
 FAIL missing-stderr
@@ -48,4 +54,4 @@ test.txt: the key 'skip' needs a reason
 FAIL targets-without-name
 test.txt: the key 'targets' needs one or more target names
 
-9 tests: 0 passed, 9 failed, 0 skipped
+12 tests: 0 passed, 12 failed, 0 skipped

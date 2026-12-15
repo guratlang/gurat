@@ -150,6 +150,12 @@ std::expected<TestSpec, std::string> parseTestFile(llvm::StringRef Text) {
       if (Value.empty())
         return std::unexpected(
             std::string("test.txt: the key 'expect-file' needs a file name"));
+      if (path::is_absolute(Value) ||
+          llvm::is_contained(
+              llvm::make_range(path::begin(Value), path::end(Value)), ".."))
+        return std::unexpected("test.txt: the key 'expect-file' needs a path "
+                               "in the work folder, not '" +
+                               Value.str() + "'");
       Spec.ExpectFiles.push_back(Value.str());
       continue;
     }
@@ -457,6 +463,13 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
   }
   if (Spec->SkipReason)
     return {Outcome::Skip, *Spec->SkipReason};
+
+  // The work folder starts as a copy of the test folder. So an expected file
+  // that is in the test folder already proves nothing.
+  for (const std::string &File : Spec->ExpectFiles)
+    if (fs::exists(testPath(Test, File)))
+      return failure("expect-file: '" + File +
+                     "' is already in the test folder\n");
 
   llvm::SmallString<256> TempRoot;
   path::system_temp_directory(/*ErasedOnReboot=*/true, TempRoot);
