@@ -32,6 +32,8 @@ add_runner_test(pass TESTS pass EXPECTED pass.txt EXIT 0)
 set_tests_properties(golden-runner-pass PROPERTIES
   ENVIRONMENT "GURAT_TEST_CLEAR=present;GURAT_TEST_KEEP=kept")
 add_runner_test(fail TESTS fail EXPECTED fail.txt EXIT 1)
+add_runner_test(filter TESTS pass EXPECTED filter.txt EXIT 0
+  OPTIONS --filter work)
 add_runner_test(target-native TESTS target EXPECTED target-native.txt EXIT 0)
 add_runner_test(target-other TESTS target EXPECTED target-other.txt EXIT 0
   OPTIONS --target other)

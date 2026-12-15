@@ -5,7 +5,8 @@
 // temporary folder, runs the program under test there, and compares what the
 // program wrote with the expected files.
 //
-// Usage: golden-runner [--target <name>] --gurat <program> <test folder>...
+// Usage: golden-runner [--filter <text>] [--target <name>]
+//                      --gurat <program> <test folder>...
 //
 // Exit codes: 0 = all tests passed, 1 = one or more tests failed,
 // 2 = wrong command line or a set-up problem.
@@ -538,8 +539,8 @@ findTests(llvm::StringRef Root) {
 
 int usageError(llvm::StringRef Message) {
   llvm::errs() << "error: " << Message << "\n"
-               << "usage: golden-runner [--target <name>] --gurat <program> "
-                  "<test folder>...\n";
+               << "usage: golden-runner [--filter <text>] [--target <name>] "
+                  "--gurat <program> <test folder>...\n";
   return 2;
 }
 
@@ -548,6 +549,7 @@ int usageError(llvm::StringRef Message) {
 int main(int Argc, char **Argv) {
   std::string Program;
   std::string Target = "native";
+  std::string Filter;
   std::vector<std::string> Roots;
   for (int I = 1; I < Argc; ++I) {
     llvm::StringRef Arg = Argv[I];
@@ -555,6 +557,10 @@ int main(int Argc, char **Argv) {
       if (I + 1 == Argc)
         return usageError("--gurat needs a program path");
       Program = Argv[++I];
+    } else if (Arg == "--filter") {
+      if (I + 1 == Argc)
+        return usageError("--filter needs a text");
+      Filter = Argv[++I];
     } else if (Arg == "--target") {
       if (I + 1 == Argc)
         return usageError("--target needs a target name");
@@ -586,6 +592,8 @@ int main(int Argc, char **Argv) {
     if (!Tests)
       return usageError(Tests.error());
     for (const TestCase &Test : *Tests) {
+      if (!llvm::StringRef(Test.Name).contains(Filter))
+        continue;
       TestResult Result = runTest(AbsoluteProgram, Target, Test);
       switch (Result.Kind) {
       case Outcome::Pass:
@@ -610,7 +618,7 @@ int main(int Argc, char **Argv) {
     return usageError("no tests found");
 
   llvm::outs() << "\n"
-               << Total << " tests: " << Passed << " passed, " << Failed
+               << Total << (Total == 1 ? " test: " : " tests: ") << Passed << " passed, " << Failed
                << " failed, " << Skipped << " skipped\n";
   return Failed == 0 ? 0 : 1;
 }
