@@ -5,6 +5,7 @@
 # example tests.
 #
 # Usage: cmake -DRUNNER=<runner> -DPROGRAM=<program> -DTESTS=<folder>
+#              -DRUNNER_DATA=<folder of all self-tests>
 #              [-DOPTIONS=<runner options>] -DEXPECTED=<file>
 #              -DEXIT=<exit code> -P CheckRunner.cmake
 #
@@ -59,6 +60,8 @@ function(check_run OptionText ExpectedFile ExpectedExit CheckFolder)
     OUTPUT_VARIABLE Output
     ERROR_VARIABLE Output)
   snapshot_folder("${TESTS}" After)
+  # A report can name a file of the self-tests by its absolute path.
+  string(REPLACE "${RUNNER_DATA}" "$RUNNER" Output "${Output}")
   file(READ "${ExpectedFile}" Expected)
 
   if(NOT ExitCode STREQUAL ExpectedExit)

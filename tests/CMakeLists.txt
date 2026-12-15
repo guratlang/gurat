@@ -33,6 +33,7 @@ function(add_runner_test Name)
     COMMAND "${CMAKE_COMMAND}"
             -DRUNNER=$<TARGET_FILE:golden-runner>
             "-DPROGRAM=${GURAT_SH}"
+            "-DRUNNER_DATA=${CMAKE_CURRENT_SOURCE_DIR}/runner"
             "-DTESTS=${CMAKE_CURRENT_SOURCE_DIR}/runner/${Arg_TESTS}"
             "-DOPTIONS=${Options}"
             "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/runner/${Arg_EXPECTED}"
@@ -63,6 +64,9 @@ add_runner_test(usage-target-unknown TESTS pass
 # The last --gurat option wins, so this one replaces the shell.
 add_runner_test(usage-program TESTS pass EXPECTED usage-program.txt EXIT 2
   OPTIONS --gurat /no/such/gurat)
+add_runner_test(usage-program-cannot-start TESTS pass
+  EXPECTED usage-program-cannot-start.txt EXIT 2
+  OPTIONS --gurat "${CMAKE_CURRENT_SOURCE_DIR}/runner/cannot-start.sh")
 add_runner_test(usage-no-tests-filter TESTS pass
   EXPECTED usage-no-tests-filter.txt EXIT 2 OPTIONS --filter no-such-test)
 add_runner_test(usage-no-tests-target TESTS pass

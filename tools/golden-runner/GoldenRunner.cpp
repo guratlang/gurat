@@ -72,12 +72,25 @@ struct TestSpec {
   std::optional<std::string> SkipReason;
 };
 
-enum class Outcome : std::uint8_t { Pass, Fail, Bless, Skip, OtherTarget };
+enum class Outcome : std::uint8_t {
+  Pass,
+  Fail,
+  Bless,
+  Skip,
+  OtherTarget,
+  // The program under test cannot start: a set-up problem, not a failure.
+  CannotStart,
+};
 
 struct TestResult {
   Outcome Kind;
   // The failure report, or the reason to skip the test.
   std::string Report;
+};
+
+struct RunError {
+  std::string Message;
+  bool CannotStart = false;
 };
 
 struct RunResult {
@@ -231,7 +244,7 @@ makeEnvironment(llvm::ArrayRef<std::string> EnvChanges) {
 }
 
 // Run the program in WorkFolder and collect its output.
-std::expected<RunResult, std::string>
+std::expected<RunResult, RunError>
 runProgram(llvm::StringRef Program, const TestSpec &Spec,
            llvm::StringRef RunFolder, llvm::StringRef WorkFolder) {
   llvm::SmallString<256> StdoutPath(RunFolder);
@@ -254,27 +267,30 @@ runProgram(llvm::StringRef Program, const TestSpec &Spec,
   // own work folder. The runner has only one thread, so this is safe.
   llvm::SmallString<256> OldFolder;
   if (std::error_code EC = fs::current_path(OldFolder))
-    return std::unexpected("cannot get the work folder: " + EC.message());
+    return std::unexpected(
+        RunError{"cannot get the work folder: " + EC.message()});
   if (std::error_code EC = fs::set_current_path(WorkFolder))
-    return std::unexpected("cannot go to '" + WorkFolder.str() +
-                           "': " + EC.message());
+    return std::unexpected(
+        RunError{"cannot go to '" + WorkFolder.str() + "': " + EC.message()});
   std::string ErrorMessage;
   bool ExecutionFailed = false;
   int ExitCode = llvm::sys::ExecuteAndWait(
       Program, Argv, EnvRefs, Redirects, TimeoutSeconds,
       /*MemoryLimit=*/0, &ErrorMessage, &ExecutionFailed);
   if (std::error_code EC = fs::set_current_path(OldFolder))
-    return std::unexpected("cannot go back to '" + OldFolder.str().str() +
-                           "': " + EC.message());
+    return std::unexpected(RunError{"cannot go back to '" +
+                                    OldFolder.str().str() +
+                                    "': " + EC.message()});
 
   if (ExecutionFailed)
-    return std::unexpected("cannot run '" + Program.str() +
-                           "': " + ErrorMessage);
+    return std::unexpected(RunError{"cannot run the program '" +
+                                        Program.str() + "': " + ErrorMessage,
+                                    /*CannotStart=*/true});
   // ExecuteAndWait gives a negative value when the program crashed or ran
   // too long. A real exit code is never negative.
   if (ExitCode < 0)
-    return std::unexpected("'" + Program.str() + "' did not finish: " +
-                           ErrorMessage);
+    return std::unexpected(
+        RunError{"'" + Program.str() + "' did not finish: " + ErrorMessage});
 
   RunResult Result;
   Result.Stdout = readFile(StdoutPath).value_or("");
@@ -494,9 +510,9 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
   path::append(WorkFolder, "work");
 
   auto Copied = copyFolder(Test.Folder, WorkFolder);
-  std::expected<RunResult, std::string> Result =
+  std::expected<RunResult, RunError> Result =
       Copied ? runProgram(Program, *Spec, RunFolder, WorkFolder)
-             : std::unexpected(Copied.error());
+             : std::unexpected(RunError{Copied.error()});
 
   // The temporary folder can have a symbolic link in its path (for example
   // /tmp on macOS), and the program can show either path. Replace the
@@ -522,8 +538,10 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
   }
 
   fs::remove_directories(RunFolder);
+  if (!Result && Result.error().CannotStart)
+    return {Outcome::CannotStart, Result.error().Message};
   if (!Result)
-    return failure(Result.error() + "\n");
+    return failure(Result.error().Message + "\n");
 
   std::string Report;
   llvm::raw_string_ostream OS(Report);
@@ -539,10 +557,9 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
       {"stdout.txt", normalize(Result->Stdout, WorkFolders)},
       {"stderr.txt", normalize(Result->Stderr, WorkFolders)},
   };
-  const ExpectedFile Exit = {"exit.txt", Result->ExitCode == 0
-                                             ? ""
-                                             : std::to_string(Result->ExitCode) +
-                                                   "\n"};
+  std::string ExitCode =
+      Result->ExitCode == 0 ? "" : std::to_string(Result->ExitCode) + "\n";
+  const ExpectedFile Exit = {"exit.txt", ExitCode};
 
   // The expected files that are different, which --bless writes.
   std::vector<const ExpectedFile *> Different;
@@ -710,6 +727,8 @@ int main(int Argc, char **Argv) {
         break;
       case Outcome::OtherTarget:
         break;
+      case Outcome::CannotStart:
+        return usageError(Result.Report);
       }
     }
   }
