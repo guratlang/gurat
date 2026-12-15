@@ -1,0 +1,59 @@
+FAIL different-output
+--- stdout.txt
++++ actual stdout
+@@ -1,13 +1,13 @@
+ line 1
+ line 2
+-line 3
++LINE 3
+ line 4
+ line 5
+ line 6
+ line 7
+ line 8
+ line 9
+-line 10
++LINE 10
+ line 11
+ line 12
+ line 13
+@@ -15,7 +15,7 @@
+ line 15
+ line 16
+ line 17
+-line 18
++LINE 18
+ line 19
+ line 20
+ line 21
+exit code: expected 0, got 1
+FAIL env-without-equals
+test.txt: the key 'env' needs NAME=VALUE, or NAME= to remove a variable
+FAIL env-without-name
+test.txt: the key 'env' needs NAME=VALUE, or NAME= to remove a variable
+FAIL exit-not-a-number
+exit.txt: 'zero' is not a number
+FAIL expect-file-absolute
+test.txt: the key 'expect-file' needs a path in the work folder, not '/tmp/outside.txt'
+FAIL expect-file-already-there
+expect-file: 'made.txt' is already in the test folder
+FAIL expect-file-missing
+expect-file: the program did not make 'never-made.txt'
+FAIL expect-file-outside
+test.txt: the key 'expect-file' needs a path in the work folder, not 'out/../../outside.txt'
+FAIL expect-file-without-name
+test.txt: the key 'expect-file' needs a file name
+FAIL missing-stderr
+--- stderr.txt
++++ actual stderr
+@@ -0,0 +1 @@
++unexpected
+\ No newline at end of file
+FAIL skip-without-reason
+test.txt: the key 'skip' needs a reason
+FAIL targets-without-name
+test.txt: the key 'targets' needs one or more target names
+FAIL unknown-target
+test.txt: unknown target 'Native'
+
+13 tests: 0 passed, 13 failed, 0 skipped

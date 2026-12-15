@@ -1,0 +1,3 @@
+set: a value with spaces
+clear: not set
+keep: kept

@@ -80,15 +80,60 @@ its errors and its exit code with stored files. One test is one folder in
 
 | File         | Content                                                    |
 | ------------ | ---------------------------------------------------------- |
-| `test.txt`   | `args: <the gurat command line>`                           |
+| `test.txt`   | The test settings: one `key: value` on each line.          |
 | `stdout.txt` | The expected output. No file means "no output".            |
 | `stderr.txt` | The expected errors. No file means "no errors".            |
 | `exit.txt`   | The expected exit code. No file means 0.                   |
 
+The keys in `test.txt` are:
+
+| Key           | Value                                                       |
+| ------------- | ----------------------------------------------------------- |
+| `args`        | The `gurat` command line. Required.                         |
+| `targets`     | The targets of the test: `native`, `mps2-an386` or both. The default is `native` only. |
+| `env`         | `NAME=VALUE` sets an environment variable, and `NAME=` removes it. Can occur more than one time. |
+| `expect-file` | A file that `gurat` must make, relative to the work folder. The file must not be in the test folder. Can occur more than one time. |
+| `skip`        | A reason. The runner does not run the test and shows the reason. |
+
+For example:
+
+```text
+args: build main.gur -o out/prog
+expect-file: out/prog
+```
+
 The test runner copies each test folder to a new temporary folder and runs
-`gurat` there. Before it compares, it changes CRLF to LF and writes `$DIR` in
-place of the temporary folder path. When a test fails, the runner shows a
-unified diff.
+`gurat` there, so a test never changes the source tree. For a target that is
+not `native`, the runner adds `--target <name>` to the command line. Before
+it compares, it changes CRLF to LF and writes `$DIR` in place of the
+temporary folder path. When a test fails, the runner shows a unified diff.
+
+`ctest` runs the runner for you. To run it yourself, for example after a
+`debug` build:
+
+```sh
+build/debug/tools/golden-runner/golden-runner \
+  --gurat build/debug/src/gurat/gurat tests/golden --filter cli/version
+```
+
+| Option            | Use                                                      |
+| ----------------- | -------------------------------------------------------- |
+| `--gurat <path>`  | The `gurat` program to test. Required.                   |
+| `--filter <text>` | Run only the tests whose path below the test folder contains the text, for example `cli/version`. |
+| `--target <name>` | Run only the tests for this target. The default is `native`. |
+| `--bless`         | Write the actual output into the expected files of each test whose output or exit code is different. |
+
+The runner writes one line for each test: `PASS`, `FAIL` (with the diff),
+`SKIP` (with the reason) or `BLESS`, and then a summary line. Its exit code
+is 0 when all tests pass, 1 when one or more tests fail, and 2 for a wrong
+command line or a set-up problem, for example a missing program.
+
+`--bless` removes `stdout.txt` and `stderr.txt` when the output is empty,
+and `exit.txt` when the exit code is 0. A test that also fails for an other
+reason, for example a missing `expect-file`, keeps its files.
+
+When you change the output of `gurat` on purpose, run the runner with
+`--bless`. Then examine the changes with `git diff` before you commit.
 
 ## License
 
