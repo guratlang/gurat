@@ -42,6 +42,15 @@ namespace path = llvm::sys::path;
 // because the sanitizer builds are slow.
 constexpr unsigned TimeoutSeconds = 120;
 
+// The targets that a test can name. The program runs on the build machine
+// for 'native', and the runner gives it no --target option.
+constexpr llvm::StringLiteral NativeTarget = "native";
+constexpr llvm::StringLiteral KnownTargets[] = {NativeTarget, "mps2-an386"};
+
+bool isKnownTarget(llvm::StringRef Target) {
+  return llvm::is_contained(KnownTargets, Target);
+}
+
 // The number of unchanged lines that the diff shows around a change.
 constexpr std::size_t DiffContext = 3;
 
@@ -53,7 +62,7 @@ struct TestCase {
 struct TestSpec {
   std::vector<std::string> Args;
   // The targets that the test runs on.
-  std::vector<std::string> Targets = {"native"};
+  std::vector<std::string> Targets = {NativeTarget.str()};
   // Changes to the environment, in order: "NAME=VALUE" sets a variable, and
   // "NAME=" removes it.
   std::vector<std::string> EnvChanges;
@@ -135,6 +144,10 @@ std::expected<TestSpec, std::string> parseTestFile(llvm::StringRef Text) {
       if (Parts.empty())
         return std::unexpected(std::string(
             "test.txt: the key 'targets' needs one or more target names"));
+      for (llvm::StringRef Part : Parts)
+        if (!isKnownTarget(Part))
+          return std::unexpected("test.txt: unknown target '" + Part.str() +
+                                 "'");
       Spec.Targets.assign(Parts.begin(), Parts.end());
       continue;
     }
@@ -457,7 +470,7 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
     return failure(Spec.error() + "\n");
   if (!llvm::is_contained(Spec->Targets, Target))
     return {Outcome::OtherTarget, ""};
-  if (Target != "native") {
+  if (Target != NativeTarget) {
     Spec->Args.push_back("--target");
     Spec->Args.push_back(Target.str());
   }
@@ -611,7 +624,7 @@ int usageError(llvm::StringRef Message) {
 
 int main(int Argc, char **Argv) {
   std::string Program;
-  std::string Target = "native";
+  std::string Target = NativeTarget.str();
   std::string Filter;
   bool Bless = false;
   std::vector<std::string> Roots;
@@ -639,6 +652,8 @@ int main(int Argc, char **Argv) {
   }
   if (Program.empty())
     return usageError("--gurat is missing");
+  if (!isKnownTarget(Target))
+    return usageError("unknown target '" + Target + "'");
   if (Roots.empty())
     return usageError("no test folder");
 

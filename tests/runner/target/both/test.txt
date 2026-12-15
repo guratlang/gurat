@@ -1,2 +1,2 @@
 args: run.sh
-targets: native other
+targets: native mps2-an386

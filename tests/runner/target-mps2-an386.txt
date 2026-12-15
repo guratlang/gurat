@@ -1,4 +1,4 @@
 PASS both
-PASS other
+PASS mps2-an386-only
 
 2 tests: 2 passed, 0 failed, 0 skipped

@@ -58,6 +58,8 @@ add_runner_test(usage-target TESTS pass EXPECTED usage-target.txt EXIT 2
 # that the test folder does not change proves it.
 add_runner_test(bless-fail TESTS bless-fail EXPECTED bless-fail.txt EXIT 1
   OPTIONS --bless)
+add_runner_test(usage-target-unknown TESTS pass
+  EXPECTED usage-target-unknown.txt EXIT 2 OPTIONS --target Native)
 add_runner_test(target-native TESTS target EXPECTED target-native.txt EXIT 0)
-add_runner_test(target-other TESTS target EXPECTED target-other.txt EXIT 0
-  OPTIONS --target other)
+add_runner_test(target-mps2-an386 TESTS target EXPECTED target-mps2-an386.txt
+  EXIT 0 OPTIONS --target mps2-an386)
