@@ -1,0 +1,6 @@
+docs: add the glossary
+feat(cli): show the toolchain version with gurat --version
+feat(golden-runner): add --bless
+feat!: stop with exit code 2 for an unknown option
+feat(cli)!: change the exit codes
+chore(release): 0.1.0

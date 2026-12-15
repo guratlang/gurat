@@ -1,12 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #
-# Check that C++ files have the format of .clang-format. CI runs this script,
+# Check that C and C++ files have the format of .clang-format. CI runs this script,
 # and contributors can run it before they push.
 #
 # Usage: sh scripts/check-format.sh [file...]
 #
-# With no files, the script checks all C++ files that git tracks.
+# With no files, the script checks all C and C++ files that git tracks.
 #
 # The script needs clang-format 23, because each major version formats some
 # code differently. Set CLANG_FORMAT to use a different program path.
@@ -43,11 +43,11 @@ if [ $# -eq 0 ]; then
   cd "$root"
   # A failure of git must stop the check. Without this test, the file list
   # is empty and the check passes with no files checked.
-  files=$(git ls-files -- '*.cpp' '*.h' '*.h.in') ||
+  files=$(git ls-files -- '*.cpp' '*.h' '*.h.in' '*.c') ||
     fail "cannot list the files that git tracks" \
       "run the script in a git clone, or give the files"
   if [ -z "$files" ]; then
-    fail "git tracks no C++ files" "give the files to check"
+    fail "git tracks no C or C++ files" "give the files to check"
   fi
   # Tracked file names in this repository have no spaces, so the shell can
   # split the list.

@@ -55,6 +55,37 @@ jobs:
       - name: Sanitizer build and tests
         run: cmake --workflow --preset asan
 
+  cortex-m:
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang-23
+      CXX: clang++-23
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 23
+        run: sudo sh scripts/install-llvm-ubuntu.sh
+      - name: Install build tools and QEMU
+        run: sudo apt-get install -y --no-install-recommends ninja-build meson qemu-system-arm
+      # The library build takes some minutes. The script holds the pinned
+      # source versions, so a change to the script makes a new cache entry.
+      # A new Clang release from apt.llvm.org also makes a new entry.
+      - name: Get the Clang version
+        id: clang
+        run: echo "version=$(clang-23 -dumpversion)" >> "$GITHUB_OUTPUT"
+      - name: Restore the Cortex-M libraries
+        id: cortex-m-libs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/cortex-m-libs
+          key: cortex-m-libs-${{ runner.os }}-clang-${{ steps.clang.outputs.version }}-${{ hashFiles('scripts/build-cortex-m-libs.sh') }}
+      - name: Build the Cortex-M libraries
+        if: steps.cortex-m-libs.outputs.cache-hit != 'true'
+        run: sh scripts/build-cortex-m-libs.sh build/cortex-m-libs
+      - name: Build and run the C programs in QEMU
+        run: cmake --workflow --preset cortex-m
+
   format:
     runs-on: ubuntu-24.04
     steps:
@@ -63,7 +94,7 @@ jobs:
           persist-credentials: false
       - name: Install LLVM 23
         run: sudo sh scripts/install-llvm-ubuntu.sh
-      - name: Check the format of all C++ files
+      - name: Check the format of all C and C++ files
         run: sh scripts/check-format.sh
 
   tidy:

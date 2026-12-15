@@ -9,7 +9,10 @@ document gives the rules that are different from LLVM, and the rules that
 LLVM does not give. When this document and the LLVM standards do not agree,
 this document is correct.
 
-Two tools check most of the rules. CI runs both on each pull request:
+Two tools check most of the rules. CI runs both on each pull request. The
+format check also checks the C reference programs and the C test programs.
+The tidy check reads the compile commands of the debug preset, so it checks
+the compiler and the tools, but not the C programs for Cortex-M.
 
 | CI job   | Tool             | Config          | Run it on your machine                     |
 | -------- | ---------------- | --------------- | ------------------------------------------ |

@@ -28,12 +28,22 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "GURAT_SANITIZE": "ON"
       }
+    },
+    {
+      "name": "cortex-m",
+      "displayName": "Debug, with the C programs on the QEMU board mps2-an386",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "GURAT_CORTEX_M_LIBS": "${sourceDir}/build/cortex-m-libs"
+      }
     }
   ],
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug" },
     { "name": "release", "configurePreset": "release" },
-    { "name": "asan", "configurePreset": "asan" }
+    { "name": "asan", "configurePreset": "asan" },
+    { "name": "cortex-m", "configurePreset": "cortex-m" }
   ],
   "testPresets": [
     {
@@ -44,7 +54,14 @@
     },
     { "name": "debug", "inherits": "base", "configurePreset": "debug" },
     { "name": "release", "inherits": "base", "configurePreset": "release" },
-    { "name": "asan", "inherits": "base", "configurePreset": "asan" }
+    { "name": "asan", "inherits": "base", "configurePreset": "asan" },
+    {
+      "name": "cortex-m",
+      "inherits": "base",
+      "configurePreset": "cortex-m",
+      "output": { "outputOnFailure": true, "verbosity": "verbose" },
+      "filter": { "include": { "label": "mps2-an386" } }
+    }
   ],
   "workflowPresets": [
     {
@@ -69,6 +86,14 @@
         { "type": "configure", "name": "asan" },
         { "type": "build", "name": "asan" },
         { "type": "test", "name": "asan" }
+      ]
+    },
+    {
+      "name": "cortex-m",
+      "steps": [
+        { "type": "configure", "name": "cortex-m" },
+        { "type": "build", "name": "cortex-m" },
+        { "type": "test", "name": "cortex-m" }
       ]
     }
   ]

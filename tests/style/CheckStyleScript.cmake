@@ -7,7 +7,7 @@
 #              -DEXPECTED_EXIT=<code> -DEXPECTED_OUTPUT=<regex>
 #              [-DLAYOUT=FILE|GIT|NO_GIT] [-DREPOSITORY=<root>]
 #              [-DDATABASE=NONE|THIS_FILE|OTHER_FILE|MISSING]
-#              [-DFILES=ON|OFF] -P CheckStyleScript.cmake
+#              [-DFILES=ON|OFF] [-DNAME=<file name>] -P CheckStyleScript.cmake
 #
 # The source files have the extension .txt, so that the style checks of the
 # repository do not check them.
@@ -30,6 +30,8 @@
 #
 # FILES: ON (default) gives the source file to the script. OFF gives no
 # files, so that the script must find the files itself.
+#
+# NAME: the name of the copied source file (default: main.cpp).
 
 if(NOT LAYOUT)
   set(LAYOUT FILE)
@@ -40,16 +42,19 @@ endif()
 if(NOT DEFINED FILES)
   set(FILES ON)
 endif()
+if(NOT NAME)
+  set(NAME main.cpp)
+endif()
 
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 
 if(LAYOUT STREQUAL "FILE")
-  set(checked "${WORK}/main.cpp")
+  set(checked "${WORK}/${NAME}")
   file(WRITE "${WORK}/.clang-format" "DisableFormat: true\n")
   file(WRITE "${WORK}/.clang-tidy" "Checks: '-*'\n")
 else()
-  set(checked "${WORK}/src/main.cpp")
+  set(checked "${WORK}/src/${NAME}")
   get_filename_component(script_name "${SCRIPT}" NAME)
   file(MAKE_DIRECTORY "${WORK}/scripts" "${WORK}/src")
   file(COPY_FILE "${SCRIPT}" "${WORK}/scripts/${script_name}")

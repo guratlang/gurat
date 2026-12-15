@@ -119,6 +119,9 @@ if(GURAT_CLANG_FORMAT)
   gurat_add_style_test(check-format-all-tracked-files check-format.sh
     unformatted.cpp.txt 1 "src/main\\.cpp:2:" ENV ${_env}
     OPTIONS -DLAYOUT=GIT -DFILES=OFF)
+  gurat_add_style_test(check-format-tracked-c-files check-format.sh
+    unformatted.cpp.txt 1 "src/main\\.c:2:" ENV ${_env}
+    OPTIONS -DLAYOUT=GIT -DFILES=OFF -DNAME=main.c)
   gurat_add_style_test(check-format-no-git-repository check-format.sh
     unformatted.cpp.txt 2 "cannot list the files"
     ENV ${_env} "GIT_DIR=${CMAKE_CURRENT_BINARY_DIR}/no-git-repository"
@@ -162,3 +165,31 @@ if(GURAT_CLANG_TIDY AND GURAT_RUN_CLANG_TIDY)
 else()
   message(STATUS "clang-tidy 23 not found: the tidy script tests are off")
 endif()
+
+# The C programs on the QEMU board mps2-an386. They check the Cortex-M
+# libraries, the linker script and the QEMU command before the compiler can
+# make programs for this target.
+if(GURAT_CORTEX_M_LIBS)
+  gurat_add_mps2_an386_test(c-hello-mps2-an386
+    SOURCE "${PROJECT_SOURCE_DIR}/reference/hello.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt")
+  gurat_add_mps2_an386_test(c-exit-code-mps2-an386
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/cortex-m/exit-code.c"
+    EXIT 3)
+  # The check must fail when the exit code or the output is wrong.
+  gurat_add_mps2_an386_test(c-wrong-exit-mps2-an386
+    SOURCE "${PROJECT_SOURCE_DIR}/reference/hello.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt"
+    EXIT 1
+    WILL_FAIL)
+  gurat_add_mps2_an386_test(c-wrong-output-mps2-an386
+    SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/cortex-m/exit-code.c"
+    STDOUT "${PROJECT_SOURCE_DIR}/reference/hello.stdout.txt"
+    EXIT 3
+    WILL_FAIL)
+endif()
+
+# Tests of the pull request title script.
+add_test(NAME pr-title
+  COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/pr-title/run.sh"
+          "${PROJECT_SOURCE_DIR}/scripts/check-pr-title.sh")

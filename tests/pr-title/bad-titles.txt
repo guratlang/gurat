@@ -1,0 +1,44 @@
+== Add the glossary
+error: the title has no ': ' after the type
+help: write '<type>: <summary>', for example 'docs: add the glossary'
+exit: 1
+
+== feature: add the glossary
+error: unknown type 'feature'
+help: use one of these types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+exit: 1
+
+== ci docs: add the glossary
+error: unknown type 'ci docs'
+help: use one of these types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+exit: 1
+
+== feat(CLI): show the version
+error: the scope '(CLI)' is not correct
+help: write the scope in parentheses with lowercase letters, digits and '-', for example 'feat(golden-runner): add --bless'
+exit: 1
+
+== feat!(cli): change the exit codes
+error: the text '!(cli)' after the type is not correct
+help: write '<type>(<scope>)!: <summary>' for a breaking change, for example 'feat(cli)!: change the exit codes'
+exit: 1
+
+== docs:  add the glossary
+error: the summary after ': ' is empty or starts with a space
+help: write one space after ':', then the summary, for example 'docs: add the glossary'
+exit: 1
+
+== feat(): add the glossary
+error: the scope '()' is not correct
+help: write the scope in parentheses with lowercase letters, digits and '-', for example 'feat(golden-runner): add --bless'
+exit: 1
+
+== fe\cat: add the glossary
+error: unknown type 'fe\cat'
+help: use one of these types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+exit: 1
+
+== docs: add the glossary.
+error: the summary ends with a full stop
+help: remove the '.' at the end, for example 'docs: add the glossary'
+exit: 1
