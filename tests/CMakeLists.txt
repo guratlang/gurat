@@ -2,7 +2,7 @@
 
 # All golden tests for the native target.
 add_test(NAME golden-native
-  COMMAND golden-runner --gurat $<TARGET_FILE:gurat>
+  COMMAND golden-runner --target native --gurat $<TARGET_FILE:gurat>
           "${CMAKE_CURRENT_SOURCE_DIR}/golden")
 
 # Tests of the runner itself. They use the shell as the program under test,
@@ -32,3 +32,6 @@ add_runner_test(pass TESTS pass EXPECTED pass.txt EXIT 0)
 set_tests_properties(golden-runner-pass PROPERTIES
   ENVIRONMENT "GURAT_TEST_CLEAR=present;GURAT_TEST_KEEP=kept")
 add_runner_test(fail TESTS fail EXPECTED fail.txt EXIT 1)
+add_runner_test(target-native TESTS target EXPECTED target-native.txt EXIT 0)
+add_runner_test(target-other TESTS target EXPECTED target-other.txt EXIT 0
+  OPTIONS --target other)

@@ -43,5 +43,7 @@ FAIL missing-stderr
 \ No newline at end of file
 FAIL skip-without-reason
 test.txt: the key 'skip' needs a reason
+FAIL targets-without-name
+test.txt: the key 'targets' needs one or more target names
 
-7 tests: 0 passed, 7 failed, 0 skipped
+8 tests: 0 passed, 8 failed, 0 skipped

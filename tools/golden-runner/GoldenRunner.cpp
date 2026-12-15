@@ -5,7 +5,7 @@
 // temporary folder, runs the program under test there, and compares what the
 // program wrote with the expected files.
 //
-// Usage: golden-runner --gurat <program> <test folder>...
+// Usage: golden-runner [--target <name>] --gurat <program> <test folder>...
 //
 // Exit codes: 0 = all tests passed, 1 = one or more tests failed,
 // 2 = wrong command line or a set-up problem.
@@ -51,6 +51,8 @@ struct TestCase {
 
 struct TestSpec {
   std::vector<std::string> Args;
+  // The targets that the test runs on.
+  std::vector<std::string> Targets = {"native"};
   // Changes to the environment, in order: "NAME=VALUE" sets a variable, and
   // "NAME=" removes it.
   std::vector<std::string> EnvChanges;
@@ -60,7 +62,7 @@ struct TestSpec {
   std::optional<std::string> SkipReason;
 };
 
-enum class Outcome : std::uint8_t { Pass, Fail, Skip };
+enum class Outcome : std::uint8_t { Pass, Fail, Skip, OtherTarget };
 
 struct TestResult {
   Outcome Kind;
@@ -124,6 +126,15 @@ std::expected<TestSpec, std::string> parseTestFile(llvm::StringRef Text) {
       for (llvm::StringRef Part : Parts)
         Spec.Args.push_back(Part.str());
       HasArgs = true;
+      continue;
+    }
+    if (Key == "targets") {
+      llvm::SmallVector<llvm::StringRef> Parts;
+      llvm::SplitString(Value, Parts);
+      if (Parts.empty())
+        return std::unexpected(std::string(
+            "test.txt: the key 'targets' needs one or more target names"));
+      Spec.Targets.assign(Parts.begin(), Parts.end());
       continue;
     }
     if (Key == "env") {
@@ -399,7 +410,8 @@ TestResult failure(std::string Report) {
 }
 
 // Run one test.
-TestResult runTest(llvm::StringRef Program, const TestCase &Test) {
+TestResult runTest(llvm::StringRef Program, llvm::StringRef Target,
+                   const TestCase &Test) {
   llvm::SmallString<256> TestFile(Test.Folder);
   path::append(TestFile, "test.txt");
   std::optional<std::string> TestText = readFile(TestFile);
@@ -408,6 +420,12 @@ TestResult runTest(llvm::StringRef Program, const TestCase &Test) {
   auto Spec = parseTestFile(*TestText);
   if (!Spec)
     return failure(Spec.error() + "\n");
+  if (!llvm::is_contained(Spec->Targets, Target))
+    return {Outcome::OtherTarget, ""};
+  if (Target != "native") {
+    Spec->Args.push_back("--target");
+    Spec->Args.push_back(Target.str());
+  }
   if (Spec->SkipReason)
     return {Outcome::Skip, *Spec->SkipReason};
 
@@ -520,7 +538,8 @@ findTests(llvm::StringRef Root) {
 
 int usageError(llvm::StringRef Message) {
   llvm::errs() << "error: " << Message << "\n"
-               << "usage: golden-runner --gurat <program> <test folder>...\n";
+               << "usage: golden-runner [--target <name>] --gurat <program> "
+                  "<test folder>...\n";
   return 2;
 }
 
@@ -528,6 +547,7 @@ int usageError(llvm::StringRef Message) {
 
 int main(int Argc, char **Argv) {
   std::string Program;
+  std::string Target = "native";
   std::vector<std::string> Roots;
   for (int I = 1; I < Argc; ++I) {
     llvm::StringRef Arg = Argv[I];
@@ -535,6 +555,10 @@ int main(int Argc, char **Argv) {
       if (I + 1 == Argc)
         return usageError("--gurat needs a program path");
       Program = Argv[++I];
+    } else if (Arg == "--target") {
+      if (I + 1 == Argc)
+        return usageError("--target needs a target name");
+      Target = Argv[++I];
     } else if (Arg.starts_with("-")) {
       return usageError("unknown option '" + Arg.str() + "'");
     } else {
@@ -562,7 +586,7 @@ int main(int Argc, char **Argv) {
     if (!Tests)
       return usageError(Tests.error());
     for (const TestCase &Test : *Tests) {
-      TestResult Result = runTest(AbsoluteProgram, Test);
+      TestResult Result = runTest(AbsoluteProgram, Target, Test);
       switch (Result.Kind) {
       case Outcome::Pass:
         llvm::outs() << "PASS " << Test.Name << "\n";
@@ -575,6 +599,8 @@ int main(int Argc, char **Argv) {
       case Outcome::Skip:
         llvm::outs() << "SKIP " << Test.Name << ": " << Result.Report << "\n";
         ++Skipped;
+        break;
+      case Outcome::OtherTarget:
         break;
       }
     }
