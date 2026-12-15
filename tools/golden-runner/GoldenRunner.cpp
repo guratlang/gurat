@@ -5,7 +5,7 @@
 // temporary folder, runs the program under test there, and compares what the
 // program wrote with the expected files.
 //
-// Usage: golden-runner [--filter <text>] [--target <name>]
+// Usage: golden-runner [--bless] [--filter <text>] [--target <name>]
 //                      --gurat <program> <test folder>...
 //
 // Exit codes: 0 = all tests passed, 1 = one or more tests failed,
@@ -63,7 +63,7 @@ struct TestSpec {
   std::optional<std::string> SkipReason;
 };
 
-enum class Outcome : std::uint8_t { Pass, Fail, Skip, OtherTarget };
+enum class Outcome : std::uint8_t { Pass, Fail, Bless, Skip, OtherTarget };
 
 struct TestResult {
   Outcome Kind;
@@ -406,12 +406,34 @@ void printUnifiedDiff(llvm::raw_ostream &OS, llvm::StringRef OldName,
   }
 }
 
+// Write an expected file. No file means "empty" for stdout and stderr and
+// "0" for the exit code, so empty content removes the file.
+std::expected<void, std::string> writeExpectedFile(llvm::StringRef FilePath,
+                                                   llvm::StringRef Content) {
+  std::error_code EC;
+  if (Content.empty()) {
+    EC = fs::remove(FilePath);
+  } else {
+    llvm::raw_fd_ostream OS(FilePath, EC);
+    if (!EC) {
+      OS << Content;
+      OS.close();
+      EC = OS.error();
+    }
+  }
+  if (EC)
+    return std::unexpected("cannot write '" + FilePath.str() +
+                           "': " + EC.message());
+  return {};
+}
+
 TestResult failure(std::string Report) {
   return {Outcome::Fail, std::move(Report)};
 }
 
-// Run one test.
-TestResult runTest(llvm::StringRef Program, llvm::StringRef Target,
+// Run one test. With Bless, write the actual output into the expected files
+// of a test that does not pass.
+TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
                    const TestCase &Test) {
   llvm::SmallString<256> TestFile(Test.Folder);
   path::append(TestFile, "test.txt");
@@ -489,9 +511,13 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target,
       {"stdout.txt", "actual stdout", normalize(Result->Stdout, WorkFolders)},
       {"stderr.txt", "actual stderr", normalize(Result->Stderr, WorkFolders)},
   };
+  bool Differs = false;
   for (const Stream &S : Streams) {
     std::string Expected = ExpectedText(S.ExpectedFile);
-    if (Expected != S.Actual)
+    if (Expected == S.Actual)
+      continue;
+    Differs = true;
+    if (!Bless)
       printUnifiedDiff(OS, S.ExpectedFile, S.ActualName, Expected, S.Actual);
   }
 
@@ -503,10 +529,31 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target,
       OS << "exit.txt: '" << llvm::StringRef(*ExitText).trim()
          << "' is not a number\n";
   }
-  if (ExpectedExit != Result->ExitCode)
-    OS << "exit code: expected " << ExpectedExit << ", got "
-       << Result->ExitCode << "\n";
-  return {Report.empty() ? Outcome::Pass : Outcome::Fail, Report};
+  if (ExpectedExit != Result->ExitCode) {
+    Differs = true;
+    if (!Bless)
+      OS << "exit code: expected " << ExpectedExit << ", got "
+         << Result->ExitCode << "\n";
+  }
+
+  if (Bless && Differs) {
+    std::string ExitText =
+        Result->ExitCode == 0 ? "" : std::to_string(Result->ExitCode) + "\n";
+    for (auto [FileName, Content] :
+         {std::pair<llvm::StringRef, llvm::StringRef>{"stdout.txt",
+                                                      Streams[0].Actual},
+          {"stderr.txt", Streams[1].Actual},
+          {"exit.txt", ExitText}}) {
+      llvm::SmallString<256> FilePath(Test.Folder);
+      path::append(FilePath, FileName);
+      if (auto Written = writeExpectedFile(FilePath, Content); !Written)
+        OS << Written.error() << "\n";
+    }
+  }
+
+  if (!Report.empty())
+    return failure(Report);
+  return {Differs ? Outcome::Bless : Outcome::Pass, ""};
 }
 
 // Find all test folders (folders with a test.txt file) below Root.
@@ -539,8 +586,8 @@ findTests(llvm::StringRef Root) {
 
 int usageError(llvm::StringRef Message) {
   llvm::errs() << "error: " << Message << "\n"
-               << "usage: golden-runner [--filter <text>] [--target <name>] "
-                  "--gurat <program> <test folder>...\n";
+               << "usage: golden-runner [--bless] [--filter <text>] "
+                  "[--target <name>] --gurat <program> <test folder>...\n";
   return 2;
 }
 
@@ -550,6 +597,7 @@ int main(int Argc, char **Argv) {
   std::string Program;
   std::string Target = "native";
   std::string Filter;
+  bool Bless = false;
   std::vector<std::string> Roots;
   for (int I = 1; I < Argc; ++I) {
     llvm::StringRef Arg = Argv[I];
@@ -557,6 +605,8 @@ int main(int Argc, char **Argv) {
       if (I + 1 == Argc)
         return usageError("--gurat needs a program path");
       Program = Argv[++I];
+    } else if (Arg == "--bless") {
+      Bless = true;
     } else if (Arg == "--filter") {
       if (I + 1 == Argc)
         return usageError("--filter needs a text");
@@ -582,6 +632,7 @@ int main(int Argc, char **Argv) {
   fs::make_absolute(AbsoluteProgram);
 
   std::size_t Passed = 0;
+  std::size_t Blessed = 0;
   std::size_t Failed = 0;
   std::size_t Skipped = 0;
   for (const std::string &Root : Roots) {
@@ -594,11 +645,15 @@ int main(int Argc, char **Argv) {
     for (const TestCase &Test : *Tests) {
       if (!llvm::StringRef(Test.Name).contains(Filter))
         continue;
-      TestResult Result = runTest(AbsoluteProgram, Target, Test);
+      TestResult Result = runTest(AbsoluteProgram, Target, Bless, Test);
       switch (Result.Kind) {
       case Outcome::Pass:
         llvm::outs() << "PASS " << Test.Name << "\n";
         ++Passed;
+        break;
+      case Outcome::Bless:
+        llvm::outs() << "BLESS " << Test.Name << "\n";
+        ++Blessed;
         break;
       case Outcome::Fail:
         llvm::outs() << "FAIL " << Test.Name << "\n" << Result.Report;
@@ -613,12 +668,15 @@ int main(int Argc, char **Argv) {
       }
     }
   }
-  std::size_t Total = Passed + Failed + Skipped;
+  std::size_t Total = Passed + Blessed + Failed + Skipped;
   if (Total == 0)
     return usageError("no tests found");
 
   llvm::outs() << "\n"
-               << Total << (Total == 1 ? " test: " : " tests: ") << Passed << " passed, " << Failed
-               << " failed, " << Skipped << " skipped\n";
+               << Total << (Total == 1 ? " test: " : " tests: ") << Passed
+               << " passed, ";
+  if (Bless)
+    llvm::outs() << Blessed << " blessed, ";
+  llvm::outs() << Failed << " failed, " << Skipped << " skipped\n";
   return Failed == 0 ? 0 : 1;
 }

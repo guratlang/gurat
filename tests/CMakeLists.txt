@@ -11,11 +11,24 @@ add_test(NAME golden-native
 # code and the report of the runner.
 #
 # add_runner_test(<name> TESTS <folder> EXPECTED <report file> EXIT <code>
-#                 [OPTIONS <runner option>...])
+#                 [OPTIONS <runner option>...]
+#                 [BLESSED <folder> EXPECTED_AFTER <report file>])
+#
+# With BLESSED, the test runs the runner on a copy of the tests, checks the
+# expected files against BLESSED, and runs the runner again (see
+# CheckRunner.cmake).
 find_program(GURAT_SH sh REQUIRED)
 function(add_runner_test Name)
-  cmake_parse_arguments(PARSE_ARGV 1 Arg "" "TESTS;EXPECTED;EXIT" "OPTIONS")
+  cmake_parse_arguments(PARSE_ARGV 1 Arg ""
+    "TESTS;EXPECTED;EXIT;BLESSED;EXPECTED_AFTER" "OPTIONS")
   list(JOIN Arg_OPTIONS " " Options)
+  set(BlessArgs "")
+  if(Arg_BLESSED)
+    set(BlessArgs
+      "-DBLESSED=${CMAKE_CURRENT_SOURCE_DIR}/runner/${Arg_BLESSED}"
+      "-DEXPECTED_AFTER=${CMAKE_CURRENT_SOURCE_DIR}/runner/${Arg_EXPECTED_AFTER}"
+      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/runner-${Name}")
+  endif()
   add_test(NAME golden-runner-${Name}
     COMMAND "${CMAKE_COMMAND}"
             -DRUNNER=$<TARGET_FILE:golden-runner>
@@ -24,6 +37,7 @@ function(add_runner_test Name)
             "-DOPTIONS=${Options}"
             "-DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/runner/${Arg_EXPECTED}"
             -DEXIT=${Arg_EXIT}
+            ${BlessArgs}
             -P "${PROJECT_SOURCE_DIR}/cmake/CheckRunner.cmake")
 endfunction()
 
@@ -34,6 +48,8 @@ set_tests_properties(golden-runner-pass PROPERTIES
 add_runner_test(fail TESTS fail EXPECTED fail.txt EXIT 1)
 add_runner_test(filter TESTS pass EXPECTED filter.txt EXIT 0
   OPTIONS --filter work)
+add_runner_test(bless TESTS bless EXPECTED bless.txt EXIT 0
+  OPTIONS --bless BLESSED blessed EXPECTED_AFTER bless-after.txt)
 add_runner_test(target-native TESTS target EXPECTED target-native.txt EXIT 0)
 add_runner_test(target-other TESTS target EXPECTED target-other.txt EXIT 0
   OPTIONS --target other)

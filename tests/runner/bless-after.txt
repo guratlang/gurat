@@ -1,0 +1,5 @@
+PASS already-passes
+PASS new-output
+PASS old-output
+
+3 tests: 3 passed, 0 failed, 0 skipped
