@@ -54,6 +54,10 @@ add_runner_test(usage-filter TESTS pass EXPECTED usage-filter.txt EXIT 2
   OPTIONS --filter)
 add_runner_test(usage-target TESTS pass EXPECTED usage-target.txt EXIT 2
   OPTIONS --target)
+# A test that still fails after --bless keeps its expected files. The check
+# that the test folder does not change proves it.
+add_runner_test(bless-fail TESTS bless-fail EXPECTED bless-fail.txt EXIT 1
+  OPTIONS --bless)
 add_runner_test(target-native TESTS target EXPECTED target-native.txt EXIT 0)
 add_runner_test(target-other TESTS target EXPECTED target-other.txt EXIT 0
   OPTIONS --target other)

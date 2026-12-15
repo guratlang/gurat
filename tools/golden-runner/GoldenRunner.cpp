@@ -427,6 +427,13 @@ std::expected<void, std::string> writeExpectedFile(llvm::StringRef FilePath,
   return {};
 }
 
+// The path of a file in the source folder of a test.
+llvm::SmallString<256> testPath(const TestCase &Test, llvm::StringRef Name) {
+  llvm::SmallString<256> FilePath(Test.Folder);
+  path::append(FilePath, Name);
+  return FilePath;
+}
+
 TestResult failure(std::string Report) {
   return {Outcome::Fail, std::move(Report)};
 }
@@ -435,8 +442,7 @@ TestResult failure(std::string Report) {
 // of a test that does not pass.
 TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
                    const TestCase &Test) {
-  llvm::SmallString<256> TestFile(Test.Folder);
-  path::append(TestFile, "test.txt");
+  llvm::SmallString<256> TestFile = testPath(Test, "test.txt");
   std::optional<std::string> TestText = readFile(TestFile);
   if (!TestText)
     return failure("cannot read '" + TestFile.str().str() + "'\n");
@@ -497,63 +503,60 @@ TestResult runTest(llvm::StringRef Program, llvm::StringRef Target, bool Bless,
   llvm::raw_string_ostream OS(Report);
   for (llvm::StringRef File : MissingFiles)
     OS << "expect-file: the program did not make '" << File << "'\n";
-  auto ExpectedText = [&](llvm::StringRef FileName) {
-    llvm::SmallString<256> FilePath(Test.Folder);
-    path::append(FilePath, FileName);
-    return normalize(readFile(FilePath).value_or(""), {});
-  };
-  struct Stream {
-    llvm::StringRef ExpectedFile;
-    llvm::StringRef ActualName;
+
+  // The expected files, each with the actual content that --bless writes.
+  struct ExpectedFile {
+    llvm::StringRef Name;
     std::string Actual;
   };
-  Stream Streams[] = {
-      {"stdout.txt", "actual stdout", normalize(Result->Stdout, WorkFolders)},
-      {"stderr.txt", "actual stderr", normalize(Result->Stderr, WorkFolders)},
+  const ExpectedFile Outputs[] = {
+      {"stdout.txt", normalize(Result->Stdout, WorkFolders)},
+      {"stderr.txt", normalize(Result->Stderr, WorkFolders)},
   };
+  const ExpectedFile Exit = {"exit.txt", Result->ExitCode == 0
+                                             ? ""
+                                             : std::to_string(Result->ExitCode) +
+                                                   "\n"};
+
   bool Differs = false;
-  for (const Stream &S : Streams) {
-    std::string Expected = ExpectedText(S.ExpectedFile);
-    if (Expected == S.Actual)
+  for (const ExpectedFile &File : Outputs) {
+    std::string Expected =
+        normalize(readFile(testPath(Test, File.Name)).value_or(""), {});
+    if (Expected == File.Actual)
       continue;
     Differs = true;
     if (!Bless)
-      printUnifiedDiff(OS, S.ExpectedFile, S.ActualName, Expected, S.Actual);
+      printUnifiedDiff(OS, File.Name,
+                       ("actual " + File.Name.drop_back(4)).str(), Expected,
+                       File.Actual);
   }
 
+  std::string ExitText = readFile(testPath(Test, Exit.Name)).value_or("0");
+  llvm::StringRef ExitValue = llvm::StringRef(ExitText).trim();
   int ExpectedExit = 0;
-  llvm::SmallString<256> ExitFile(Test.Folder);
-  path::append(ExitFile, "exit.txt");
-  if (std::optional<std::string> ExitText = readFile(ExitFile)) {
-    if (llvm::StringRef(*ExitText).trim().getAsInteger(10, ExpectedExit))
-      OS << "exit.txt: '" << llvm::StringRef(*ExitText).trim()
-         << "' is not a number\n";
-  }
-  if (ExpectedExit != Result->ExitCode) {
+  if (ExitValue.getAsInteger(10, ExpectedExit)) {
+    Differs = true;
+    if (!Bless)
+      OS << "exit.txt: '" << ExitValue << "' is not a number\n";
+  } else if (ExpectedExit != Result->ExitCode) {
     Differs = true;
     if (!Bless)
       OS << "exit code: expected " << ExpectedExit << ", got "
          << Result->ExitCode << "\n";
   }
 
-  if (Bless && Differs) {
-    std::string ExitText =
-        Result->ExitCode == 0 ? "" : std::to_string(Result->ExitCode) + "\n";
-    for (auto [FileName, Content] :
-         {std::pair<llvm::StringRef, llvm::StringRef>{"stdout.txt",
-                                                      Streams[0].Actual},
-          {"stderr.txt", Streams[1].Actual},
-          {"exit.txt", ExitText}}) {
-      llvm::SmallString<256> FilePath(Test.Folder);
-      path::append(FilePath, FileName);
-      if (auto Written = writeExpectedFile(FilePath, Content); !Written)
-        OS << Written.error() << "\n";
-    }
-  }
-
+  // A test that fails for a reason that --bless cannot fix keeps its
+  // expected files.
   if (!Report.empty())
     return failure(Report);
-  return {Differs ? Outcome::Bless : Outcome::Pass, ""};
+  if (!Differs)
+    return {Outcome::Pass, ""};
+  for (const ExpectedFile &File : {Outputs[0], Outputs[1], Exit}) {
+    if (auto Written = writeExpectedFile(testPath(Test, File.Name), File.Actual);
+        !Written)
+      return failure(Written.error() + "\n");
+  }
+  return {Outcome::Bless, ""};
 }
 
 // Find all test folders (folders with a test.txt file) below Root.

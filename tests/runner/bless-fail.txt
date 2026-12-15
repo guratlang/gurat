@@ -1,0 +1,4 @@
+FAIL missing-file
+expect-file: the program did not make 'never-made.txt'
+
+1 test: 0 passed, 0 blessed, 1 failed, 0 skipped

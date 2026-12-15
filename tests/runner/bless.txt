@@ -1,7 +1,8 @@
 PASS already-passes
+BLESS bad-exit
 BLESS exit-only
 BLESS new-output
 BLESS old-output
 BLESS stdout-only
 
-5 tests: 1 passed, 4 blessed, 0 failed, 0 skipped
+6 tests: 1 passed, 5 blessed, 0 failed, 0 skipped

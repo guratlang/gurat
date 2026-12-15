@@ -31,6 +31,8 @@ FAIL env-without-equals
 test.txt: the key 'env' needs NAME=VALUE, or NAME= to remove a variable
 FAIL env-without-name
 test.txt: the key 'env' needs NAME=VALUE, or NAME= to remove a variable
+FAIL exit-not-a-number
+exit.txt: 'zero' is not a number
 FAIL expect-file-missing
 expect-file: the program did not make 'never-made.txt'
 FAIL expect-file-without-name
@@ -46,4 +48,4 @@ test.txt: the key 'skip' needs a reason
 FAIL targets-without-name
 test.txt: the key 'targets' needs one or more target names
 
-8 tests: 0 passed, 8 failed, 0 skipped
+9 tests: 0 passed, 9 failed, 0 skipped
