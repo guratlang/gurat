@@ -63,14 +63,40 @@ gurat 0.1.0-dev
 
 The presets are:
 
-| Preset    | Use                                                         |
-| --------- | ----------------------------------------------------------- |
-| `debug`   | Daily work. Debug information, no optimization.             |
-| `release` | Optimized build.                                            |
-| `asan`    | Debug build with AddressSanitizer and UndefinedBehaviorSanitizer. |
+| Preset     | Use                                                               |
+| ---------- | ----------------------------------------------------------------- |
+| `debug`    | Daily work. Debug information, no optimization.                   |
+| `release`  | Optimized build.                                                  |
+| `asan`     | Debug build with AddressSanitizer and UndefinedBehaviorSanitizer. |
+| `cortex-m` | Debug build, and only the tests on the QEMU board `mps2-an386`.   |
 
 To run only one step, use `cmake --preset <name>`,
 `cmake --build --preset <name>` or `ctest --preset <name>`.
+
+### Cortex-M in QEMU
+
+Gurat is also for Cortex-M microcontrollers. The Cortex-M tests run programs
+on the QEMU board `mps2-an386` (Cortex-M4 with FPU). The compiler cannot make
+Cortex-M programs yet, so today these tests run C programs only: the
+reference program `reference/hello.c` and the tests in `tests/cortex-m/`.
+
+You need QEMU, meson and xz in addition to the packages above:
+
+```sh
+sudo pacman -S --needed qemu-system-arm meson xz        # Arch Linux
+sudo apt install qemu-system-arm meson xz-utils          # Ubuntu 24.04
+```
+
+The C library ([picolibc](https://github.com/picolibc/picolibc)) and the
+compiler-rt builtins for this target do not come in the Linux packages. The
+script [`scripts/build-cortex-m-libs.sh`](scripts/build-cortex-m-libs.sh)
+downloads pinned source releases, checks them and builds them with Clang 23.
+Then the `cortex-m` preset builds the programs and runs them in QEMU:
+
+```sh
+sh scripts/build-cortex-m-libs.sh build/cortex-m-libs
+cmake --workflow --preset cortex-m
+```
 
 ## Tests
 
