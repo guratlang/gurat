@@ -1,0 +1,2 @@
+error: unknown target 'z80'
+help: the known target is 'native'

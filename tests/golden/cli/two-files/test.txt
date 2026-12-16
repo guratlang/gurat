@@ -1,0 +1,1 @@
+args: build one.gur two.gur

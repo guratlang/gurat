@@ -1,0 +1,2 @@
+error: the output file './main.gur' is the source file
+help: give a different path with '-o'

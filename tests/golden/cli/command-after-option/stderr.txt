@@ -1,0 +1,2 @@
+error: unexpected argument 'build'
+help: run 'gurat --help' to see the usage

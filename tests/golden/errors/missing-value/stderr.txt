@@ -1,0 +1,2 @@
+error: this `return` needs a value of type `i32`
+ --> main.gur:2:5

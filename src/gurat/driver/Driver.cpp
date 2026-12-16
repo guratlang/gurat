@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include "gurat/driver/Driver.h"
+
+#include "gurat/Version.h"
+#include "gurat/codegen/CodeGen.h"
+#include "gurat/diagnostics/Diagnostic.h"
+#include "gurat/diagnostics/SetupError.h"
+#include "gurat/driver/CommandLine.h"
+#include "gurat/ir/Ir.h"
+#include "gurat/ir/Lowering.h"
+#include "gurat/link/Link.h"
+#include "gurat/sema/Sema.h"
+#include "gurat/syntax/Ast.h"
+#include "gurat/syntax/Parser.h"
+
+#include "llvm/ADT/ArrayRef.h"
+#include "llvm/ADT/SmallString.h"
+#include "llvm/ADT/StringRef.h"
+#include "llvm/ADT/Twine.h"
+#include "llvm/Support/ErrorHandling.h"
+#include "llvm/Support/FileSystem.h"
+#include "llvm/Support/MemoryBuffer.h"
+#include "llvm/Support/Path.h"
+#include "llvm/Support/Program.h"
+#include "llvm/Support/raw_ostream.h"
+
+#include <expected>
+#include <optional>
+#include <string>
+#include <system_error>
+#include <utility>
+
+using namespace gurat;
+
+namespace {
+
+namespace fs = llvm::sys::fs;
+namespace path = llvm::sys::path;
+
+constexpr llvm::StringLiteral UsageText =
+    "Gurat: easy to learn, as fast as C, from game engines to "
+    "microcontrollers.\n"
+    "\n"
+    "Usage: gurat <command> [options]\n"
+    "\n"
+    "Commands:\n"
+    "  build <file.gur>  Make an executable file from a Gurat program.\n"
+    "  run <file.gur>    Build a Gurat program and run it.\n"
+    "\n"
+    "Options for build and run:\n"
+    "  --target <name>   Build for this target. The default is 'native'.\n"
+    "\n"
+    "Options for build:\n"
+    "  -o <path>         Write the executable file to this path. The default\n"
+    "                    is the name of the source file with no extension.\n"
+    "\n"
+    "Options:\n"
+    "  --help            Show this help text.\n"
+    "  --version         Show the version of the Gurat toolchain.\n";
+
+// Exit codes are part of the public interface.
+constexpr int ExitSuccess = 0;
+constexpr int ExitInputError = 1;
+constexpr int ExitSetupError = 2;
+
+// The extension of Gurat source files.
+constexpr llvm::StringLiteral SourceExtension = ".gur";
+
+int fail(const SetupError &Error) {
+  llvm::errs() << "error: " << Error.Message << "\n";
+  if (!Error.Help.empty())
+    llvm::errs() << "help: " << Error.Help << "\n";
+  return ExitSetupError;
+}
+
+std::string pathError(llvm::StringRef Action, llvm::StringRef FilePath,
+                      std::error_code EC) {
+  return ("cannot " + Action + " '" + FilePath + "': " + EC.message()).str();
+}
+
+// A new folder for the files that gurat makes while it works. The destructor
+// removes the folder with all its files.
+class TemporaryFolder {
+public:
+  static std::expected<TemporaryFolder, SetupError> create() {
+    TemporaryFolder Result;
+    if (std::error_code EC =
+            fs::createUniqueDirectory("gurat", Result.FolderPath))
+      return std::unexpected(SetupError{
+          .Message = "cannot make a temporary folder: " + EC.message(),
+          .Help = "make sure that the folder in TMPDIR exists and that you "
+                  "can write to it",
+      });
+    return Result;
+  }
+
+  TemporaryFolder(TemporaryFolder &&Other) noexcept
+      : FolderPath(std::move(Other.FolderPath)) {
+    Other.FolderPath.clear();
+  }
+  TemporaryFolder(const TemporaryFolder &) = delete;
+  TemporaryFolder &operator=(const TemporaryFolder &) = delete;
+  TemporaryFolder &operator=(TemporaryFolder &&) = delete;
+
+  ~TemporaryFolder() {
+    if (FolderPath.empty())
+      return;
+    if (std::error_code EC = fs::remove_directories(FolderPath))
+      llvm::errs() << "warning: " << pathError("remove", FolderPath, EC)
+                   << "\n";
+  }
+
+  [[nodiscard]] std::string file(const llvm::Twine &Name) const {
+    llvm::SmallString<128> FilePath(FolderPath);
+    path::append(FilePath, Name);
+    return FilePath.str().str();
+  }
+
+private:
+  TemporaryFolder() = default;
+
+  llvm::SmallString<128> FolderPath;
+};
+
+// Compile the source text to the IR. On failure, write the errors.
+std::expected<ir::Module, int> compileToIr(const CommandLine &Command,
+                                           llvm::StringRef Text) {
+  auto Tree = parse(Text);
+  if (!Tree) {
+    printDiagnostic(llvm::errs(), Command.InputPath, Text, Tree.error());
+    return std::unexpected(ExitInputError);
+  }
+  if (Command.Dump == DumpStage::Ast)
+    ast::dump(llvm::outs(), *Tree);
+  auto Info = analyze(*Tree);
+  if (!Info) {
+    for (const Diagnostic &Diag : Info.error())
+      printDiagnostic(llvm::errs(), Command.InputPath, Text, Diag);
+    return std::unexpected(ExitInputError);
+  }
+  return lower(*Tree, *Info);
+}
+
+// Write the program to ProgramPath. The object file goes into Folder.
+std::expected<void, SetupError> makeProgram(const ir::Module &Program,
+                                            const TemporaryFolder &Folder,
+                                            llvm::StringRef ProgramPath) {
+  std::string ObjectPath = Folder.file("program.o");
+  if (auto Written = writeObjectFile(Program, ObjectPath); !Written)
+    return Written;
+  return linkProgram(ObjectPath, ProgramPath);
+}
+
+// Make the folder for the output file. Also find the problems that LLD shows
+// only after the compiler did all its work.
+std::error_code prepareOutputPath(llvm::StringRef OutputPath) {
+  if (fs::is_directory(OutputPath))
+    return std::make_error_code(std::errc::is_a_directory);
+  llvm::StringRef Parent = path::parent_path(OutputPath);
+  if (Parent.empty())
+    return {};
+  if (std::error_code EC = fs::create_directories(Parent))
+    return EC;
+  if (!fs::is_directory(Parent))
+    return std::make_error_code(std::errc::not_a_directory);
+  return {};
+}
+
+std::expected<void, SetupError> buildProgram(const ir::Module &Program,
+                                             const CommandLine &Command,
+                                             const TemporaryFolder &Folder) {
+  std::string OutputPath = Command.OutputPath;
+  if (OutputPath.empty())
+    OutputPath = path::stem(Command.InputPath).str();
+  if (fs::equivalent(Command.InputPath, OutputPath))
+    return std::unexpected(SetupError{
+        .Message = "the output file '" + OutputPath + "' is the source file",
+        .Help = "give a different path with '-o'",
+    });
+  if (std::error_code EC = prepareOutputPath(OutputPath))
+    return std::unexpected(
+        SetupError{.Message = pathError("write", OutputPath, EC), .Help = ""});
+  return makeProgram(Program, Folder, OutputPath);
+}
+
+// Build the program in Folder, run it and return its exit code.
+std::expected<int, SetupError> runProgram(const ir::Module &Program,
+                                          const CommandLine &Command,
+                                          const TemporaryFolder &Folder) {
+  std::string ProgramPath = Folder.file(path::stem(Command.InputPath));
+  if (auto Made = makeProgram(Program, Folder, ProgramPath); !Made)
+    return std::unexpected(Made.error());
+  std::string Message;
+  bool CannotStart = false;
+  int ExitCode = llvm::sys::ExecuteAndWait(
+      ProgramPath, {ProgramPath}, /*Env=*/std::nullopt, /*Redirects=*/{},
+      /*SecondsToWait=*/0, /*MemoryLimit=*/0, &Message, &CannotStart);
+  if (CannotStart)
+    return std::unexpected(SetupError{
+        .Message = "cannot run the program: " + Message,
+        .Help = "make sure that programs can run in the folder in "
+                "TMPDIR",
+    });
+  // A signal stopped the program, so there is no exit code.
+  if (ExitCode < 0) {
+    llvm::errs() << "error: the program stopped: " << Message << "\n";
+    return ExitInputError;
+  }
+  return ExitCode;
+}
+
+int buildOrRun(const CommandLine &Command) {
+  if (!llvm::StringRef(Command.InputPath).ends_with(SourceExtension))
+    return fail({
+        .Message = "'" + Command.InputPath + "' is not a Gurat source file",
+        .Help = "the name of a source file ends with '.gur'",
+    });
+  auto Source = llvm::MemoryBuffer::getFile(Command.InputPath);
+  if (!Source)
+    return fail({
+        .Message = pathError("read", Command.InputPath, Source.getError()),
+        .Help = "",
+    });
+  auto Program = compileToIr(Command, (*Source)->getBuffer());
+  if (!Program)
+    return Program.error();
+
+  switch (Command.Dump) {
+  case DumpStage::Ast:
+    return ExitSuccess;
+  case DumpStage::Ir:
+    ir::dump(llvm::outs(), *Program);
+    return ExitSuccess;
+  case DumpStage::LlvmIr:
+    if (auto Dumped = dumpLlvmIr(llvm::outs(), *Program); !Dumped)
+      return fail(Dumped.error());
+    return ExitSuccess;
+  case DumpStage::None:
+    break;
+  }
+
+  auto Folder = TemporaryFolder::create();
+  if (!Folder)
+    return fail(Folder.error());
+  if (Command.Kind == Action::Run) {
+    auto ExitCode = runProgram(*Program, Command, *Folder);
+    return ExitCode ? *ExitCode : fail(ExitCode.error());
+  }
+  if (auto Built = buildProgram(*Program, Command, *Folder); !Built)
+    return fail(Built.error());
+  return ExitSuccess;
+}
+
+} // namespace
+
+int gurat::runCommandLine(llvm::ArrayRef<const char *> Arguments) {
+  auto Command = parseCommandLine(Arguments);
+  if (!Command)
+    return fail(Command.error());
+  switch (Command->Kind) {
+  case Action::ShowHelp:
+    llvm::outs() << UsageText;
+    return ExitSuccess;
+  case Action::ShowVersion:
+    llvm::outs() << "gurat " << VersionString << "\n";
+    return ExitSuccess;
+  case Action::Build:
+  case Action::Run:
+    return buildOrRun(*Command);
+  }
+  llvm_unreachable("unknown action");
+}

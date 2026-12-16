@@ -1,0 +1,2 @@
+error: the source file is missing
+help: run 'gurat --help' to see the usage

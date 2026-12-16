@@ -59,7 +59,8 @@ The names follow LLVM. clang-tidy checks them
 - After the SPDX line, a file can have a short comment that says what the
   file is for.
 - C++ source files use `.cpp`, and headers use `.h`.
-- The compiler is in `src/`, with one folder for each part. The tools (for
+- The compiler is in `src/gurat/`, with one folder for each part, for example
+  `src/gurat/syntax/` for the lexer and the parser. The tools (for
   example the golden-file test runner) are in `tools/`. A header is in the
   same folder as its source file.
 - Gurat headers are included with a path that starts with `gurat/`, for

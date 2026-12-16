@@ -92,6 +92,11 @@ The compiler's own small typed intermediate form between the AST and LLVM
 IR. Always write "LLVM IR" for the LLVM form.
 _Avoid_: MIR, bytecode
 
+**Target**:
+The machine that a Gurat program is built for, for example `native` or
+`mps2-an386`. The option `--target` selects it.
+_Avoid_: platform, triple
+
 **Error code**:
 A stable code such as `E0012` for each compiler error. `gurat explain`
 shows its page.

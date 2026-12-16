@@ -1,0 +1,2 @@
+error: this `return` has a value, but the function has no return type
+ --> main.gur:2:12

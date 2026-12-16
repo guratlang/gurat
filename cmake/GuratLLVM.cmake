@@ -54,8 +54,17 @@ message(STATUS "Found LLD in ${LLD_DIR}")
 # libraries too. Use the shared library when LLVM itself links to it.
 if(LLVM_LINK_LLVM_DYLIB)
   set(GURAT_LLVM_SUPPORT_LIBS LLVM)
+  set(GURAT_LLVM_COMPILER_LIBS LLVM)
 else()
   llvm_map_components_to_libnames(GURAT_LLVM_SUPPORT_LIBS support)
+  llvm_map_components_to_libnames(GURAT_LLVM_COMPILER_LIBS
+    analysis core mc native passes support target targetparser)
+endif()
+# Clang has the same choice.
+if(CLANG_LINK_CLANG_DYLIB)
+  set(GURAT_CLANG_LIBS clang-cpp)
+else()
+  set(GURAT_CLANG_LIBS clangFrontend clangDriver clangBasic)
 endif()
 
 # Give a target the LLVM headers and the LLVM Support library. The headers
@@ -65,4 +74,13 @@ function(gurat_use_llvm_support target)
   separate_arguments(_defs NATIVE_COMMAND "${LLVM_DEFINITIONS}")
   target_compile_definitions(${target} PRIVATE ${_defs})
   target_link_libraries(${target} PRIVATE ${GURAT_LLVM_SUPPORT_LIBS})
+endfunction()
+
+# Give a target all LLVM, Clang and LLD libraries that the compiler uses.
+function(gurat_use_llvm_compiler target)
+  gurat_use_llvm_support(${target})
+  target_include_directories(${target} SYSTEM PRIVATE
+    ${CLANG_INCLUDE_DIRS} ${LLD_INCLUDE_DIRS})
+  target_link_libraries(${target} PRIVATE
+    lldELF lldCommon ${GURAT_CLANG_LIBS} ${GURAT_LLVM_COMPILER_LIBS})
 endfunction()

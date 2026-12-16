@@ -1,0 +1,2 @@
+error: the option '--target' needs a value
+help: run 'gurat --help' to see the usage

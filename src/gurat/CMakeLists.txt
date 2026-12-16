@@ -8,8 +8,25 @@ endif()
 configure_file(Version.h.in
   "${CMAKE_CURRENT_BINARY_DIR}/include/gurat/Version.h" @ONLY)
 
-add_executable(gurat Main.cpp)
+add_executable(gurat
+  Main.cpp
+  codegen/CodeGen.cpp
+  diagnostics/Diagnostic.cpp
+  driver/CommandLine.cpp
+  driver/Driver.cpp
+  ir/Ir.cpp
+  ir/Lowering.cpp
+  link/Link.cpp
+  sema/Sema.cpp
+  syntax/Ast.cpp
+  syntax/Lexer.cpp
+  syntax/Parser.cpp)
 target_include_directories(gurat PRIVATE
+  "${PROJECT_SOURCE_DIR}/src"
   "${CMAKE_CURRENT_BINARY_DIR}/include")
+# The Clang driver library finds the Clang files (for example the compiler-rt
+# libraries) from the path of the clang program of the same LLVM install.
+target_compile_definitions(gurat PRIVATE
+  "GURAT_CLANG_PATH=\"${LLVM_TOOLS_BINARY_DIR}/clang\"")
 target_link_libraries(gurat PRIVATE gurat_compile_options)
-gurat_use_llvm_support(gurat)
+gurat_use_llvm_compiler(gurat)

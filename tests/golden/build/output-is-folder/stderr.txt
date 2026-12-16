@@ -1,0 +1,1 @@
+error: cannot write 'prog': Is a directory

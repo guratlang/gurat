@@ -1,0 +1,2 @@
+error: this number is too large for `i32` (the largest value is 2147483647)
+ --> main.gur:2:12
