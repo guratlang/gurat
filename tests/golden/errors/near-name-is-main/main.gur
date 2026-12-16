@@ -1,3 +1,7 @@
-fn main() -> i32 {
-    return min(1, 2)
+fn main() {
+    other()
+}
+
+fn other() {
+    min(1, 2)
 }

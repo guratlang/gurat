@@ -1,6 +1,11 @@
 fn main() {
     helpr()
+    helperr()
+    start()
 }
 
 fn helper() {
+}
+
+fn _start() {
 }

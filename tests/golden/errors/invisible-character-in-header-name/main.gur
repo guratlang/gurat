@@ -1,0 +1,8 @@
+import c "na​me.h"
+
+fn main() {
+    shot("Hello")
+}
+
+fn shout() {
+}

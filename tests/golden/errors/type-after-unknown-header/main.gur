@@ -1,0 +1,5 @@
+import c "no-such-header.h"
+
+fn main() -> i32 {
+    return i32(5)
+}

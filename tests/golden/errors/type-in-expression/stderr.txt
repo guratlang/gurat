@@ -1,0 +1,15 @@
+error: a type in an expression is not supported yet
+ --> main.gur:2:5
+  |
+2 |     f32(1)
+  |     ^^^
+  |
+help: this version of Gurat has only the type `i32`, and only as a return type
+
+error: a type in an expression is not supported yet
+ --> main.gur:3:12
+  |
+3 |     return i32(5)
+  |            ^^^
+  |
+help: this version of Gurat has only the type `i32`, and only as a return type

@@ -6,6 +6,7 @@
 #include "gurat/diagnostics/Diagnostic.h"
 #include "gurat/diagnostics/ErrorCodes.h"
 #include "gurat/ir/Type.h"
+#include "gurat/support/EditDistance.h"
 #include "gurat/support/Utf8.h"
 #include "gurat/syntax/Ast.h"
 
@@ -112,6 +113,9 @@ private:
   // name when no name is near.
   [[nodiscard]] llvm::StringRef findNearestName(llvm::StringRef Name) const;
 
+  // Report the name of a type. Give false for all other names.
+  bool reportTypeInExpression(const ast::Name &Name);
+
   // Find a function, or give no value after an error.
   std::optional<Signature> findFunction(const ast::Name &Name);
 
@@ -136,8 +140,10 @@ private:
   SemanticInfo Info;
   // The Gurat functions. A function with an unknown type has no value.
   llvm::StringMap<std::optional<Signature>> Functions;
-  // The C header that gives each C function.
-  llvm::StringMap<llvm::StringRef> CFunctionHeaders;
+  // The C header that gives each C function, for error messages.
+  llvm::StringMap<std::string> CFunctionHeaders;
+  // The function whose body is in analysis.
+  llvm::StringRef CurrentFunction;
   // True after an error in a C import. Then some names are not known.
   bool HasUnknownCHeader = false;
   std::vector<Diagnostic> Errors;
@@ -162,26 +168,33 @@ llvm::StringRef Analyzer::findNearestName(llvm::StringRef Name) const {
   // than half the length of the name.
   auto Limit =
       static_cast<unsigned>(std::min<std::size_t>(2, (Name.size() - 1) / 2));
-  // The smallest match wins. When two names have the same distance, a Gurat
-  // function comes before a C function, and then the alphabet decides.
-  using Match = std::tuple<unsigned, bool, llvm::StringRef>;
-  std::optional<Match> Nearest;
-  auto Compare = [&](llvm::StringRef Candidate, bool IsC) {
-    unsigned Distance = Name.edit_distance(
-        Candidate, /*AllowReplacements=*/true, /*MaxEditDistance=*/Limit);
-    if (Distance > Limit)
+  // When two names have the same distance, the first kind wins, and then the
+  // alphabet decides. The start value wins over each name that is not near.
+  enum class NameKind : std::uint8_t { Gurat, C, UnsupportedC };
+  std::tuple<unsigned, NameKind, llvm::StringRef> Nearest = {
+      Limit + 1, NameKind::Gurat, ""};
+  auto Compare = [&](llvm::StringRef Candidate, NameKind Kind) {
+    // C uses `_` at the start for special functions. For example, `_exit` does
+    // not write the buffered output, so it must not replace `exit`.
+    if (Kind != NameKind::Gurat && Candidate.starts_with("_") &&
+        !Name.starts_with("_"))
       return;
-    Match New(Distance, IsC, Candidate);
-    if (!Nearest || New < *Nearest)
-      Nearest = New;
+    Nearest = std::min(
+        Nearest, {getEditDistance(Name, Candidate, Limit), Kind, Candidate});
   };
-  // A program that calls its own `main` is almost never correct.
+  // A function that calls itself never ends, because this version of Gurat has
+  // no conditions. The same is true for a call of `main`.
   for (llvm::StringRef Candidate : Functions.keys())
-    if (Candidate != MainName)
-      Compare(Candidate, /*IsC=*/false);
+    if (Candidate != MainName && Candidate != CurrentFunction)
+      Compare(Candidate, NameKind::Gurat);
   for (llvm::StringRef Candidate : Info.CDeclarations.Functions.keys())
-    Compare(Candidate, /*IsC=*/true);
-  return Nearest ? std::get<llvm::StringRef>(*Nearest) : llvm::StringRef();
+    Compare(Candidate, NameKind::C);
+  for (llvm::StringRef Candidate : Info.CDeclarations.UnsupportedNames.keys())
+    Compare(Candidate, NameKind::UnsupportedC);
+  auto [_, Kind, Result] = Nearest;
+  // The user wants a name that this version cannot import. Then each other
+  // name is wrong.
+  return Kind == NameKind::UnsupportedC ? "" : Result;
 }
 
 void Analyzer::reportUnknownName(const ast::Name &Name) {
@@ -190,7 +203,7 @@ void Analyzer::reportUnknownName(const ast::Name &Name) {
     Help = ("did you mean `" + Nearest + "`").str();
     if (auto Header = CFunctionHeaders.find(Nearest);
         Header != CFunctionHeaders.end())
-      Help += (" (from \"" + Header->second + "\")").str();
+      Help += " (from \"" + Header->second + "\")";
     Help += '?';
   }
   const ErrorCode &Code = error_codes::UnknownName;
@@ -203,6 +216,15 @@ void Analyzer::reportUnknownName(const ast::Name &Name) {
   });
 }
 
+bool Analyzer::reportTypeInExpression(const ast::Name &Name) {
+  if (Name.Text != "i32" && !isPlannedType(Name.Text))
+    return false;
+  report(Name.Range, "a type in an expression is not supported yet",
+         "this version of Gurat has only the type `i32`, and only as a return "
+         "type");
+  return true;
+}
+
 std::optional<Signature> Analyzer::findFunction(const ast::Name &Name) {
   if (auto Entry = Functions.find(Name.Text); Entry != Functions.end())
     return Entry->second;
@@ -210,7 +232,8 @@ std::optional<Signature> Analyzer::findFunction(const ast::Name &Name) {
   if (auto Entry = CFunctions.find(Name.Text); Entry != CFunctions.end())
     return Entry->second.Type;
   // The wrong name of a header must not give an error for each of its names.
-  if (!reportUnsupportedCName(Name) && !HasUnknownCHeader)
+  if (!reportUnsupportedCName(Name) && !reportTypeInExpression(Name) &&
+      !HasUnknownCHeader)
     reportUnknownName(Name);
   return std::nullopt;
 }
@@ -324,6 +347,7 @@ void Analyzer::checkReturn(const ast::ReturnStatement &Return,
 
 void Analyzer::checkBody(const ast::Function &Function,
                          std::optional<Type> ReturnType) {
+  CurrentFunction = Function.FunctionName.Text;
   bool HasReturn = false;
   for (const ast::Statement &Statement : Function.Body) {
     if (const auto *Call = std::get_if<ast::Call>(&Statement)) {
@@ -365,7 +389,7 @@ void Analyzer::importCHeader(const ast::CImport &Import) {
     // that function.
     if (Entry.getKey() == MainName)
       continue;
-    CFunctionHeaders.try_emplace(Entry.getKey(), Import.Header);
+    CFunctionHeaders.try_emplace(Entry.getKey(), makePrintable(Import.Header));
     Info.CDeclarations.Functions.try_emplace(Entry.getKey(),
                                              std::move(Entry.getValue()));
   }
@@ -394,9 +418,8 @@ void Analyzer::declareFunction(const ast::Function &Function) {
   if (auto Header = CFunctionHeaders.find(Name.Text);
       Header != CFunctionHeaders.end())
     report(Name.Range,
-           ("the C header `" + Header->second + "` already has a function `" +
-            Name.Text + "`")
-               .str(),
+           "the C header `" + Header->second + "` already has a function `" +
+               Name.Text.str() + "`",
            "give your function a different name");
   if (!Functions.try_emplace(Name.Text, Type).second)
     report(Name.Range,

@@ -1,0 +1,6 @@
+import c "stdio.h"
+
+fn main() {
+    ptus("Hello")
+    rpintf("Hello")
+}

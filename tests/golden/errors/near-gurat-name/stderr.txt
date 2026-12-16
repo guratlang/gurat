@@ -5,3 +5,19 @@ error[E0001]: unknown name `helpr`
   |     ^^^^^ no function, variable or type has this name
   |
 help: did you mean `helper`?
+
+error[E0001]: unknown name `helperr`
+ --> main.gur:3:5
+  |
+3 |     helperr()
+  |     ^^^^^^^ no function, variable or type has this name
+  |
+help: did you mean `helper`?
+
+error[E0001]: unknown name `start`
+ --> main.gur:4:5
+  |
+4 |     start()
+  |     ^^^^^ no function, variable or type has this name
+  |
+help: did you mean `_start`?

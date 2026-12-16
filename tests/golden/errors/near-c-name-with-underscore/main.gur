@@ -1,0 +1,6 @@
+import c "unistd.h"
+
+fn main() {
+    exit(3)
+    _exti(3)
+}

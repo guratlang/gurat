@@ -1,0 +1,15 @@
+error[E0001]: unknown name `ptus`
+ --> main.gur:4:5
+  |
+4 |     ptus("Hello")
+  |     ^^^^ no function, variable or type has this name
+  |
+help: did you mean `puts` (from "stdio.h")?
+
+error[E0001]: unknown name `rpintf`
+ --> main.gur:5:5
+  |
+5 |     rpintf("Hello")
+  |     ^^^^^^ no function, variable or type has this name
+  |
+help: did you mean `printf` (from "stdio.h")?

@@ -59,8 +59,8 @@ error: `let` is not supported yet
 help: this is a limit of this version of Gurat: a function can only call functions and return a whole number
 ```
 
-An error with a code, for example `E0001`, has the same meaning in all
-versions. For an unknown name, the help line gives the nearest name:
+A code such as `E0001` has the same meaning in all versions. When a known name
+is near to an unknown name, the help line gives it:
 
 ```console
 $ gurat run hello.gur
