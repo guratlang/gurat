@@ -1,0 +1,31 @@
+error: unknown type `seven`
+ --> main.gur:1:14
+  |
+1 | fn main() -> seven {
+  |              ^^^^^
+  |
+help: this version of Gurat has only the type `i32`
+
+error: unknown name `one`
+ --> main.gur:2:5
+  |
+2 |     one(two())
+  |     ^^^
+  |
+help: declare it, or import the C header that declares it
+
+error: unknown name `two`
+ --> main.gur:2:9
+  |
+2 |     one(two())
+  |         ^^^
+  |
+help: declare it, or import the C header that declares it
+
+error: unknown name `three`
+ --> main.gur:3:12
+  |
+3 |     return three()
+  |            ^^^^^
+  |
+help: declare it, or import the C header that declares it

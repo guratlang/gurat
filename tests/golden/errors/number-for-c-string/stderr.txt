@@ -1,0 +1,7 @@
+error: this value must have the type `cstr`, but it has the type `i32`
+ --> main.gur:4:10
+  |
+4 |     puts(7)
+  |          ^
+  |
+help: the call must match the function `puts(cstr) -> i32`

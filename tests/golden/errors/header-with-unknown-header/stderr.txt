@@ -1,0 +1,7 @@
+error: Clang cannot read the C header `outer.h`: ./outer.h:1:10: 'no-such-inner.h' file not found
+ --> main.gur:1:10
+  |
+1 | import c "outer.h"
+  |          ^^^^^^^^^
+  |
+help: make sure that a C program with only `#include <outer.h>` compiles

@@ -1,0 +1,2 @@
+args: run main.gur
+env: C_INCLUDE_PATH=.

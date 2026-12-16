@@ -1,0 +1,8 @@
+fn main() {
+    again()
+    return
+    main()
+}
+
+fn again() {
+}

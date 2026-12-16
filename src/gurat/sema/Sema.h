@@ -3,6 +3,7 @@
 #ifndef GURAT_SEMA_SEMA_H
 #define GURAT_SEMA_SEMA_H
 
+#include "gurat/cimport/CImport.h"
 #include "gurat/diagnostics/Diagnostic.h"
 #include "gurat/ir/Type.h"
 #include "gurat/syntax/Ast.h"
@@ -14,19 +15,21 @@ namespace gurat {
 
 /// What semantic analysis knows about one function.
 struct FunctionInfo {
-  Type ReturnType = Type::None;
+  Signature Type;
   /// The program starts at this function.
   bool IsMain = false;
 };
 
-/// The results of semantic analysis, one entry for each declaration.
+/// The results of semantic analysis. A name is never in both lists.
 struct SemanticInfo {
   /// In the order of ast::File::Functions.
   std::vector<FunctionInfo> Functions;
+  /// The declarations of all C headers that the file imports.
+  CHeader CDeclarations;
 };
 
-/// Check the names and the types of a file. On failure, the list has all errors
-/// in source order.
+/// Read the C headers that a file imports, and check its names and its types.
+/// On failure, the list has all errors in source order.
 std::expected<SemanticInfo, std::vector<Diagnostic>>
 analyze(const ast::File &Tree);
 

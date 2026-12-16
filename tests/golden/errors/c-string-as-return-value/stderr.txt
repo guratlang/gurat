@@ -1,0 +1,7 @@
+error: this value must have the type `i32`, but it has the type `cstr`
+ --> main.gur:4:12
+  |
+4 |     return getenv("HOME")
+  |            ^^^^^^^^^^^^^^
+  |
+help: return a whole number, for example `return 0`

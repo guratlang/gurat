@@ -1,0 +1,7 @@
+error: a function as a value is not supported yet
+ --> main.gur:2:12
+  |
+2 |     return seven
+  |            ^^^^^
+  |
+help: to call the function, write `seven()`

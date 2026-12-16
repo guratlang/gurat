@@ -1,0 +1,7 @@
+error: this string has no `"` at its end
+ --> main.gur:4:10
+  |
+4 |     puts("Hello\
+  |          ^^^^^^^
+  |
+help: add a `"` at the end of the string, on the same line

@@ -1,0 +1,7 @@
+error: cannot find the C header `stdoi.h`
+ --> main.gur:1:10
+  |
+1 | import c "stdoi.h"
+  |          ^^^^^^^^^
+  |
+help: correct the name, or install the package that has this header

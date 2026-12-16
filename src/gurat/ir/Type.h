@@ -4,6 +4,7 @@
 #define GURAT_IR_TYPE_H
 
 #include <cstdint>
+#include <vector>
 
 namespace gurat {
 
@@ -12,6 +13,19 @@ enum class Type : std::uint8_t {
   /// The result type of a function that gives no result.
   None,
   I32,
+  /// A pointer to the characters of a C string, with a zero byte at the end.
+  CStr,
+  /// A string literal before it has a type from its use. The IR does not have
+  /// this type.
+  StringLiteral,
+};
+
+/// The types of the parameters and the result of a function.
+struct Signature {
+  std::vector<Type> Parameters;
+  Type ReturnType = Type::None;
+  /// True for a C function that takes more arguments after the parameters.
+  bool IsVariadic = false;
 };
 
 } // namespace gurat

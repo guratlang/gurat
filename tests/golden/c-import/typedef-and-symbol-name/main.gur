@@ -1,0 +1,9 @@
+import c "shout.h"
+
+fn puts() {
+    shout("Hello")
+}
+
+fn main() {
+    puts()
+}

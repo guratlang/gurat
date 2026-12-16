@@ -1,0 +1,47 @@
+error: C function `bytes` cannot be imported yet
+ --> main.gur:4:5
+  |
+4 |     bytes("a")
+  |     ^^^^^
+  |
+help: it uses the type `const unsigned char *`: this version of Gurat can import only functions with the C types `int`, `char *` and `const char *`
+
+error: C function `list` cannot be imported yet
+ --> main.gur:5:5
+  |
+5 |     list("a")
+  |     ^^^^
+  |
+help: it uses the type `char **`: this version of Gurat can import only functions with the C types `int`, `char *` and `const char *`
+
+error: C function `volatile_text` cannot be imported yet
+ --> main.gur:6:5
+  |
+6 |     volatile_text("a")
+  |     ^^^^^^^^^^^^^
+  |
+help: it uses the type `volatile char *`: this version of Gurat can import only functions with the C types `int`, `char *` and `const char *`
+
+error: C function `inline_function` cannot be imported yet
+ --> main.gur:7:5
+  |
+7 |     inline_function()
+  |     ^^^^^^^^^^^^^^^
+  |
+help: its code is in the header: this version of Gurat can call only functions of a C library
+
+error: C function `no_parameters` cannot be imported yet
+ --> main.gur:8:5
+  |
+8 |     no_parameters()
+  |     ^^^^^^^^^^^^^
+  |
+help: the header does not give the types of its parameters: write `(void)` in the header for a function with no parameters
+
+error: C function `windows_function` cannot be imported yet
+ --> main.gur:9:5
+  |
+9 |     windows_function()
+  |     ^^^^^^^^^^^^^^^^
+  |
+help: it does not use the normal calling convention of this machine

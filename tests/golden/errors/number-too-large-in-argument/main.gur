@@ -1,0 +1,5 @@
+import c "stdio.h"
+
+fn main() {
+    putchar(2147483648)
+}

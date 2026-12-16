@@ -10,6 +10,7 @@ configure_file(Version.h.in
 
 add_executable(gurat
   Main.cpp
+  cimport/CImport.cpp
   codegen/CodeGen.cpp
   diagnostics/Diagnostic.cpp
   driver/CommandLine.cpp

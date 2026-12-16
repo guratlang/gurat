@@ -1,0 +1,7 @@
+import c "stdio.h"
+import c "stdlib.h"
+
+fn main() {
+    rand()
+    puts("done")
+}

@@ -1,5 +1,0 @@
-import c "stdio.h"
-
-fn main() -> i32 {
-    return 0
-}

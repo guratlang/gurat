@@ -1,0 +1,7 @@
+error: this value must have the type `i32`, but it is a string
+ --> main.gur:2:12
+  |
+2 |     return "seven"
+  |            ^^^^^^^
+  |
+help: return a whole number, for example `return 0`

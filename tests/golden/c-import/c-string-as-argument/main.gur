@@ -1,0 +1,6 @@
+import c "stdio.h"
+import c "stdlib.h"
+
+fn main() {
+    puts(getenv("GURAT_TEST_NAME"))
+}

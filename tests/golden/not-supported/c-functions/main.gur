@@ -1,0 +1,10 @@
+import c "functions.h"
+
+fn main() {
+    bytes("a")
+    list("a")
+    volatile_text("a")
+    inline_function()
+    no_parameters()
+    windows_function()
+}

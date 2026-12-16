@@ -1,0 +1,7 @@
+import c "stdio.h"
+
+fn main() -> i32 {
+    puts("before")
+    return 3
+    puts("after")
+}

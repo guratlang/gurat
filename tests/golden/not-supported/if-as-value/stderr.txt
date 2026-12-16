@@ -1,0 +1,7 @@
+error: this kind of value is not supported yet
+ --> main.gur:2:12
+  |
+2 |     return if ready
+  |            ^^
+  |
+help: this is a limit of this version of Gurat: a function can only call functions and return a whole number

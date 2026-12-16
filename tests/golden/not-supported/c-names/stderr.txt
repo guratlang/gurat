@@ -1,0 +1,71 @@
+error: C variable `counter` cannot be imported yet
+ --> main.gur:4:5
+  |
+4 |     counter()
+  |     ^^^^^^^
+  |
+help: this version of Gurat can import only C functions
+
+error: C type `point_t` cannot be imported yet
+ --> main.gur:5:5
+  |
+5 |     point_t()
+  |     ^^^^^^^
+  |
+help: this version of Gurat can import only C functions
+
+error: C struct `point` cannot be imported yet
+ --> main.gur:6:5
+  |
+6 |     point()
+  |     ^^^^^
+  |
+help: this version of Gurat can import only C functions
+
+error: C union `number` cannot be imported yet
+ --> main.gur:7:5
+  |
+7 |     number()
+  |     ^^^^^^
+  |
+help: this version of Gurat can import only C functions
+
+error: C enum `color` cannot be imported yet
+ --> main.gur:8:5
+  |
+8 |     color()
+  |     ^^^^^
+  |
+help: this version of Gurat can import only C functions
+
+error: C enum constant `red` cannot be imported yet
+ --> main.gur:9:5
+  |
+9 |     red()
+  |     ^^^
+  |
+help: this version of Gurat can import only C functions
+
+error: C enum constant `inner_red` cannot be imported yet
+  --> main.gur:10:5
+   |
+10 |     inner_red()
+   |     ^^^^^^^^^
+   |
+help: this version of Gurat can import only C functions
+
+error: C macro `SQUARE` cannot be imported yet
+  --> main.gur:11:5
+   |
+11 |     SQUARE(2)
+   |     ^^^^^^
+   |
+help: this version of Gurat can import only C functions
+
+error: C function `both` cannot be imported yet
+  --> main.gur:12:5
+   |
+12 |     both(1)
+   |     ^^^^
+   |
+help: it uses the type `long`: this version of Gurat can import only functions with the C types `int`, `char *` and `const char *`

@@ -1,0 +1,7 @@
+error: this text is not UTF-8
+ --> main.gur:4:12
+  |
+4 |     puts("a�b")
+  |            ^
+  |
+help: save the file with the encoding UTF-8

@@ -1,0 +1,8 @@
+import c "stdio.h"
+
+fn main() {
+    puts("one\ntwo")
+    puts("a\tb")
+    puts("C:\\new")
+    puts("say \"hi\"")
+}

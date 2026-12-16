@@ -1,0 +1,7 @@
+error: this value must have the type `i32`, but it is a string
+ --> main.gur:4:13
+  |
+4 |     putchar("7")
+  |             ^^^
+  |
+help: the call must match the function `putchar(i32) -> i32`

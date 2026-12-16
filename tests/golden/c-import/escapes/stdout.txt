@@ -1,0 +1,5 @@
+one
+two
+a	b
+C:\new
+say "hi"

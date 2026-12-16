@@ -4,4 +4,4 @@ error: operators are not supported yet
 2 |     return 7 == 7
   |              ^
   |
-help: this is a limit of this version of Gurat: a function can only return a whole number
+help: this is a limit of this version of Gurat: a function can only call functions and return a whole number

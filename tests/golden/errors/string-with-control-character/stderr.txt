@@ -1,0 +1,7 @@
+error: unexpected character U+0007
+ --> main.gur:4:12
+  |
+4 |     puts("a�b")
+  |            ^
+  |
+help: remove this character from the string

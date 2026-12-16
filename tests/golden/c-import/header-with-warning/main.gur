@@ -1,0 +1,5 @@
+import c "warning.h"
+
+fn main() {
+    puts("Hello")
+}

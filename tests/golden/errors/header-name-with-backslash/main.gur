@@ -1,0 +1,4 @@
+import c "sys\\stat.h"
+
+fn main() {
+}

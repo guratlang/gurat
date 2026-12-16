@@ -1,0 +1,5 @@
+import c "stdio.h"
+
+fn main() {
+    puts("Halo, dunia é ✓ 世界")
+}

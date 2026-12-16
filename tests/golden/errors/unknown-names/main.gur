@@ -1,0 +1,4 @@
+fn main() -> seven {
+    one(two())
+    return three()
+}

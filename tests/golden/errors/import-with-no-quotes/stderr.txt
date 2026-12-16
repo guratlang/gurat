@@ -1,0 +1,7 @@
+error: expected the name of a C header in quotes
+ --> main.gur:1:10
+  |
+1 | import c stdio.h
+  |          ^^^^^
+  |
+help: a C import is one line, for example `import c "stdio.h"`

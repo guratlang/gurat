@@ -15,12 +15,18 @@ namespace gurat {
 enum class TokenKind : std::uint8_t {
   Identifier,
   IntegerLiteral,
+  /// A string with its quotes. The escapes are not checked.
+  StringLiteral,
+  /// From a `"` to the end of the line, when there is no second `"`.
+  StringWithNoEnd,
   KeywordFn,
+  KeywordImport,
   KeywordReturn,
   LeftParen,
   RightParen,
   LeftBrace,
   RightBrace,
+  Comma,
   Arrow,
   /// The end of a statement: a newline after a token that can end one.
   StatementEnd,

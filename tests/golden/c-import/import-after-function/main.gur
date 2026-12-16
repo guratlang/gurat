@@ -1,0 +1,6 @@
+fn main() {
+    puts("Hello")
+}
+
+import c "stdio.h"
+import c "stdio.h"

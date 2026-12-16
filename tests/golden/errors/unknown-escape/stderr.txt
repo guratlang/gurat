@@ -1,0 +1,7 @@
+error: the escape `\r` is not supported yet
+ --> main.gur:4:14
+  |
+4 |     puts("one\rtwo")
+  |              ^^
+  |
+help: the escapes in this version of Gurat are `\n`, `\t`, `\\` and `\"`
