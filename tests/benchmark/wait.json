@@ -1,0 +1,4 @@
+[
+  {"benchmark":"wait","c":60000000,"gurat":60000000,"number":"compile-time-us","target":"native"},
+  {"benchmark":"wait","c":60000,"gurat":60000,"number":"run-time-us","target":"native"}
+]

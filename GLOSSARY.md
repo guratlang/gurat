@@ -129,10 +129,30 @@ The same program as a Gurat demo or test, written in C and built with Clang
 from the same LLVM. Demos and benchmarks compare Gurat with it.
 _Avoid_: C baseline, C version
 
+**Benchmark pair**:
+A Gurat program and its **C reference**, built for the same **Target** with
+the same LLVM optimization level. The benchmark harness measures both.
+_Avoid_: benchmark (for only one of the two programs), comparison
+
+**Baseline**:
+A stored number of a **Benchmark pair**. CI fails when the size or the
+instruction count of the Gurat program is more than 10% worse than its
+baseline.
+_Avoid_: reference value, target value, C baseline
+
+**Tracer bullet**:
+One thin path through all parts of a system that works from end to end. The
+tracer bullet of Gurat is the hello program: it goes through each stage of
+the compiler, and runs on Linux and in QEMU.
+_Avoid_: prototype, proof of concept, MVP
+
 ## Relationships
 
 - A failed **Check** calls the **Panic handler**.
 - The **Build mode** decides which **Checks** run: `release-fast` turns them
   off, and `unchecked { }` turns them off in one place.
+- A **Baseline** is a number of the Gurat program from before, not a number of
+  its **C reference**. So a program that is larger than C can pass, but a
+  program that becomes more than 10% larger cannot.
 - A **Golden test** checks what a user sees, so a change to the **IR** or
   other compiler internals does not change it.

@@ -336,3 +336,177 @@ endif()
 add_test(NAME pr-title
   COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/pr-title/run.sh"
           "${PROJECT_SOURCE_DIR}/scripts/check-pr-title.sh")
+
+# Tests of the benchmark gate: `benchmark-harness check` compares made-up
+# results with a made-up baseline.
+function(add_benchmark_check_test Name Results Output)
+  add_test(NAME benchmark-check-${Name}
+    COMMAND "${GURAT_SH}" -c
+            "\"$1\" check baseline.json \"$2\" 2>&1; echo \"exit code $?\""
+            sh $<TARGET_FILE:benchmark-harness> ${Results}
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/benchmark")
+  set_tests_properties(benchmark-check-${Name} PROPERTIES
+    PASS_REGULAR_EXPRESSION "${Output}")
+endfunction()
+
+add_benchmark_check_test(size-11-percent-worse size-11-percent-worse.json
+  "WORSE hello native size-bytes: 1887, baseline 1700 \\(\\+11\\.0%\\)\n.*exit code 1\n$")
+add_benchmark_check_test(instructions-11-percent-worse
+  instructions-11-percent-worse.json
+  "WORSE hello native instructions: 111000, baseline 100000 \\(\\+11\\.0%\\)\n.*exit code 1\n$")
+# The limit itself is not worse, and a smaller number is better.
+add_benchmark_check_test(size-10-percent-worse size-10-percent-worse.json
+  "^OK hello native size-bytes: 1870, baseline 1700 \\(\\+10\\.0%\\)\nOK hello native instructions: 100000, baseline 100000 \\(\\+0\\.0%\\)\nOK hello mps2-an386 size-bytes: 900, baseline 1100 \\(-18\\.2%\\)\nexit code 0\n$")
+# A number that goes away must not pass the gate.
+add_benchmark_check_test(missing-number missing-number.json
+  "MISSING hello native instructions: no result, baseline 100000\n.*exit code 1\n$")
+# A new benchmark needs a baseline, because the gate cannot check it without
+# one.
+add_benchmark_check_test(new-pair new-pair.json
+  "NEW new-pair mps2-an386 size-bytes: 1100, no baseline\n.*exit code 1\n$")
+add_benchmark_check_test(no-result-file no-such-file.json
+  "^error: cannot read 'no-such-file.json': .*exit code 2\n$")
+add_benchmark_check_test(zero zero.json
+  "^error: cannot read 'zero.json': .*above 0.*exit code 2\n$")
+# Two pairs with the same file name have the same numbers. The gate must not
+# examine only the first pair.
+add_benchmark_check_test(duplicate duplicate.json
+  "^error: cannot read 'duplicate.json': hello native size-bytes occurs two times\nexit code 2\n$")
+add_benchmark_check_test(no-json ../run/hello.gur
+  "^error: cannot read '../run/hello.gur': .*exit code 2\n$")
+
+add_test(NAME benchmark-usage
+  COMMAND "${GURAT_SH}" -c
+          "for Words in '' compare check 'check a.json'; do \"$1\" $Words 2>&1; echo \"exit code $?\"; done"
+          sh $<TARGET_FILE:benchmark-harness>)
+set_tests_properties(benchmark-usage PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "^error: the command is missing\nusage: [^\n]*\n[^\n]*\n[^\n]*\nexit code 2\nerror: unknown command 'compare'\nusage: [^\n]*\n[^\n]*\n[^\n]*\nexit code 2\nerror: check needs a baseline file and a result file\nusage: [^\n]*\n[^\n]*\n[^\n]*\nexit code 2\nerror: check needs [^\n]*\nusage: [^\n]*\n[^\n]*\n[^\n]*\nexit code 2\n$")
+
+# add_benchmark_measure_test(<name> <arguments> <output regex>)
+function(add_benchmark_measure_test Name Arguments Output)
+  add_test(NAME benchmark-measure-${Name}
+    COMMAND "${GURAT_SH}" -c
+            "\"$1\" measure --gurat \"$2\" ${Arguments} 2>&1; echo \"exit code $?\""
+            sh $<TARGET_FILE:benchmark-harness> $<TARGET_FILE:gurat>
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/benchmark")
+  set_tests_properties(benchmark-measure-${Name} PROPERTIES
+    PASS_REGULAR_EXPRESSION "${Output}")
+endfunction()
+
+# Valgrind counts the instructions of native programs.
+find_program(GURAT_VALGRIND valgrind)
+if(GURAT_VALGRIND)
+  # The size is text and data, without bss. The instruction count starts at
+  # main, so it does not have the dynamic loader.
+  add_benchmark_measure_test(native known-numbers.gur
+    "\\| known-numbers \\| native \\| size-bytes \\| 4[0-9][0-9][0-9] \\| 5[0-9][0-9][0-9] \\| 0\\.[78][0-9] \\|\n\\| known-numbers \\| native \\| instructions \\| [0-9][0-9][0-9][0-9] \\| 2 \\| [0-9]+\\.[0-9][0-9] \\|\nexit code 0\n$")
+  # The environment of the user does not change the count. Valgrind would count
+  # nothing with this variable.
+  set_tests_properties(benchmark-measure-native PROPERTIES
+    ENVIRONMENT "VALGRIND_OPTS=--instr-atstart=no")
+  # The harness writes the same numbers into the JSON file. `check` reads them.
+  add_benchmark_measure_test(json
+    "--json \"${CMAKE_CURRENT_BINARY_DIR}/benchmark-measure.json\" known-numbers.gur \"${PROJECT_SOURCE_DIR}/reference/hello.gur\" && cat \"${CMAKE_CURRENT_BINARY_DIR}/benchmark-measure.json\" && \"$1\" check known-numbers.json \"${CMAKE_CURRENT_BINARY_DIR}/benchmark-measure.json\""
+    "\"benchmark\":\"known-numbers\",\"c\":2,\"gurat\":[0-9]+,\"number\":\"instructions\",\"target\":\"native\"},\n.*OK known-numbers native size-bytes: 4[0-9]+, baseline 4[0-9]+ .*OK known-numbers native instructions: .*OK hello native size-bytes: 1[0-9]+, .*OK hello native instructions: .*exit code 0\n$")
+  # A program that fails can do less work, so its numbers have no meaning.
+  add_benchmark_measure_test(exit-code exit-code.gur
+    "^error: '.*' failed: the exit code is 7\nexit code 2\n$")
+  # Valgrind writes a core file of a program that crashes into the current
+  # folder, when the system permits core files.
+  add_test(NAME benchmark-measure-crash
+    COMMAND "${GURAT_SH}" -c
+            "rm -rf \"$4\" && mkdir \"$4\" && cd \"$4\" && ulimit -S -c \"$(ulimit -H -c)\"; \"$1\" measure --gurat \"$2\" \"$3\" 2>&1; echo \"exit code $?\"; ls -A"
+            sh $<TARGET_FILE:benchmark-harness> $<TARGET_FILE:gurat>
+            "${CMAKE_CURRENT_SOURCE_DIR}/benchmark/crash.gur"
+            "${CMAKE_CURRENT_BINARY_DIR}/benchmark-crash")
+  set_tests_properties(benchmark-measure-crash PROPERTIES
+    PASS_REGULAR_EXPRESSION "Illegal opcode.*error: '.*' failed: .*\nexit code 2\n$")
+else()
+  message(STATUS "valgrind not found: the native benchmark tests are off")
+endif()
+
+if(GURAT_VALGRIND AND GURAT_CORTEX_M_LIBS)
+  # The C program has the same size as the program from GuratCortexM.cmake. The
+  # two must use the same build commands.
+  add_test(NAME benchmark-measure-mps2-an386
+    COMMAND "${GURAT_SH}" -c
+            "set -- \"$1\" \"$2\" $(\"$3\" \"$4\" | tail -n 1) && echo \"expected $(($3 + $4))\" && \"$1\" measure --gurat \"$2\" --target native --target mps2-an386 \"${PROJECT_SOURCE_DIR}/reference/hello.gur\" | tee benchmark-mps2-an386.txt && grep \"| hello | mps2-an386 | size-bytes | [0-9]* | $(($3 + $4)) |\" benchmark-mps2-an386.txt && grep \"| hello | native | instructions |\" benchmark-mps2-an386.txt"
+            sh $<TARGET_FILE:benchmark-harness> $<TARGET_FILE:gurat>
+            "${LLVM_TOOLS_BINARY_DIR}/llvm-size"
+            "${CMAKE_CURRENT_BINARY_DIR}/c-hello-mps2-an386.elf")
+  set_tests_properties(benchmark-measure-mps2-an386 PROPERTIES
+    LABELS mps2-an386)
+endif()
+
+# The error of the compiler is in front of the error of the harness.
+add_benchmark_measure_test(gurat-error ../run/unknown-symbol.gur
+  "unknown-symbol.h.*error: '.*' failed: the exit code is 1\nexit code 2\n$")
+add_benchmark_measure_test(no-c-reference no-c-reference.gur
+  "no-c-reference\\.c.*error: '.*' failed: the exit code is 1\nexit code 2\n$")
+
+# The harness removes its temporary folder also after an error.
+add_test(NAME benchmark-measure-temporary-folder
+  COMMAND "${GURAT_SH}" -c
+          "rm -rf \"$3\" && mkdir \"$3\" && TMPDIR=$3 \"$1\" measure --gurat \"$2\" no-c-reference.gur 2>&1; ls -A \"$3\" | wc -l"
+          sh $<TARGET_FILE:benchmark-harness> $<TARGET_FILE:gurat>
+          "${CMAKE_CURRENT_BINARY_DIR}/benchmark-temporary-folder"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/benchmark")
+set_tests_properties(benchmark-measure-temporary-folder PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "/benchmark-temporary-folder/.*exit code is 1\n0\n$")
+
+add_test(NAME benchmark-time-json-error
+  COMMAND "${GURAT_SH}" -c
+          "\"$1\" time --gurat \"$2\" --runs 1 --json /nonexistent/a.json wait.gur 2>&1; echo \"exit code $?\""
+          sh $<TARGET_FILE:benchmark-harness> $<TARGET_FILE:gurat>
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/benchmark")
+set_tests_properties(benchmark-time-json-error PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "error: cannot write '/nonexistent/a.json': .*exit code 2\n$")
+
+add_test(NAME benchmark-measure-no-valgrind
+  COMMAND "${GURAT_SH}" -c
+          "PATH=/nonexistent; \"$1\" measure --gurat \"$2\" exit-code.gur 2>&1; echo \"exit code $?\""
+          sh $<TARGET_FILE:benchmark-harness> $<TARGET_FILE:gurat>
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/benchmark")
+set_tests_properties(benchmark-measure-no-valgrind PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "^error: cannot find valgrind\nhelp: install valgrind .*\nexit code 2\n$")
+
+add_test(NAME benchmark-measure-usage
+  COMMAND "${GURAT_SH}" -c
+          "for Words in '' '--gurat' '--gurat gurat' '--gurat gurat --target Native a.gur' '--gurat gurat --json' '--gurat gurat --jsn a.gur'; do \"$1\" measure $Words 2>&1 | head -n 1; done"
+          sh $<TARGET_FILE:benchmark-harness>)
+set_tests_properties(benchmark-measure-usage PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "^error: --gurat is missing\nerror: --gurat needs a program path\nerror: no Gurat file\nerror: unknown target 'Native'\nerror: --json needs a file path\nerror: unknown option '--jsn'\n$")
+
+# An empty value is usually a shell variable that is not set. The table goes to
+# stdout, so "-" has no use.
+add_test(NAME benchmark-measure-no-value
+  COMMAND "${GURAT_SH}" -c
+          "\"$1\" measure --gurat gurat --json '' a.gur 2>&1 | head -n 1; \"$1\" measure --gurat gurat --json - a.gur 2>&1 | head -n 1; \"$1\" time --gurat gurat --runs '' a.gur 2>&1 | head -n 1"
+          sh $<TARGET_FILE:benchmark-harness>)
+set_tests_properties(benchmark-measure-no-value PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "^error: --json needs a file path\nerror: --json needs a file path\nerror: --runs needs a number\n$")
+
+# The median run time of the C program is a known number, 20 ms, and the Gurat
+# program is faster. The baselines are high, because CI can be slow.
+add_test(NAME benchmark-time
+  COMMAND "${GURAT_SH}" -c
+          "\"$1\" time --gurat \"$2\" --runs 3 --json \"$3\" wait.gur 2>&1 && \"$1\" check wait.json \"$3\"; echo \"exit code $?\""
+          sh $<TARGET_FILE:benchmark-harness> $<TARGET_FILE:gurat>
+          "${CMAKE_CURRENT_BINARY_DIR}/benchmark-time.json"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/benchmark")
+set_tests_properties(benchmark-time PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "\\| --- \\|[^\n]*\n\\| wait \\| native \\| compile-time-us \\| [0-9]+ \\| [0-9]+ \\| [0-9.]+ \\|\n\\| wait \\| native \\| run-time-us \\| [0-9]+ \\| [2-9][0-9][0-9][0-9][0-9] \\| 0\\.[0-9]+ \\|\nOK wait native compile-time-us: .*\nOK wait native run-time-us: .*\nexit code 0\n$")
+add_test(NAME benchmark-time-usage
+  COMMAND "${GURAT_SH}" -c
+          "for Words in '--runs 0 a.gur' '--runs x a.gur' '--target native a.gur'; do \"$1\" time --gurat gurat $Words 2>&1 | head -n 1; done; \"$1\" measure --gurat gurat --runs 3 a.gur 2>&1 | head -n 1"
+          sh $<TARGET_FILE:benchmark-harness>)
+set_tests_properties(benchmark-time-usage PROPERTIES
+  PASS_REGULAR_EXPRESSION
+  "^error: --runs needs a number above 0, not '0'\nerror: --runs needs a number above 0, not 'x'\nerror: unknown option '--target'\nerror: unknown option '--runs'\n$")
