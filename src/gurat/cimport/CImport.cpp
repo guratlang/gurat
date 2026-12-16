@@ -3,6 +3,7 @@
 #include "gurat/cimport/CImport.h"
 
 #include "gurat/ir/Type.h"
+#include "gurat/target/Target.h"
 
 // NOLINTNEXTLINE(llvm-include-order): clang-format sorts Clang before LLVM
 #include "clang/AST/ASTConsumer.h"
@@ -249,20 +250,39 @@ private:
   std::optional<CHeaderError> First;
 };
 
+// The command line that reads MainFileName for a target.
+std::vector<std::string> makeClangArguments(Target BuildTarget) {
+  // The Clang driver knows where each Linux distribution has the C headers.
+  if (BuildTarget == Target::Native)
+    return {GURAT_CLANG_PATH, MainFileName.str()};
+  // The board has its own C headers, so Clang must not look at the headers of
+  // this machine.
+  const std::string IncludeFolder = GURAT_CORTEX_M_LIBS "/include";
+  return {
+      GURAT_CLANG_PATH,   ("--target=" + CortexM4Triple).str(),
+      "-mcpu=cortex-m4",  "-nostdlibinc",
+      "-isystem",         IncludeFolder,
+      MainFileName.str(),
+  };
+}
+
 } // namespace
 
-std::expected<CHeader, CHeaderError>
-gurat::readCHeader(llvm::StringRef Header) {
+std::expected<CHeader, CHeaderError> gurat::readCHeader(llvm::StringRef Header,
+                                                        Target BuildTarget) {
   FirstError Errors;
   clang::CreateInvocationOptions Options;
   clang::DiagnosticOptions DiagnosticOptions;
   Options.Diags = clang::CompilerInstance::createDiagnostics(
       *llvm::vfs::getRealFileSystem(), DiagnosticOptions, &Errors,
       /*ShouldOwnClient=*/false);
-  // The Clang driver knows where each Linux distribution has the C headers.
+  std::vector<std::string> Arguments = makeClangArguments(BuildTarget);
+  std::vector<const char *> ArgumentPointers;
+  ArgumentPointers.reserve(Arguments.size());
+  for (const std::string &Argument : Arguments)
+    ArgumentPointers.push_back(Argument.c_str());
   std::shared_ptr<clang::CompilerInvocation> Invocation =
-      clang::createInvocation({GURAT_CLANG_PATH, MainFileName.data()},
-                              std::move(Options));
+      clang::createInvocation(ArgumentPointers, std::move(Options));
   CHeader Result;
   if (Invocation) {
     // Without carets, Clang does not write the number of errors to stderr.

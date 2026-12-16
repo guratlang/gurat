@@ -4,6 +4,7 @@
 #define GURAT_DRIVER_COMMANDLINE_H
 
 #include "gurat/diagnostics/SetupError.h"
+#include "gurat/target/Target.h"
 
 #include "llvm/ADT/ArrayRef.h"
 
@@ -26,6 +27,7 @@ struct CommandLine {
   std::string InputPath;
   /// Empty when the command line has no -o.
   std::string OutputPath;
+  Target BuildTarget = Target::Native;
   DumpStage Dump = DumpStage::None;
 };
 

@@ -7,11 +7,13 @@ Commands:
   run <file.gur>    Build a Gurat program and run it.
 
 Options for build and run:
-  --target <name>   Build for this target. The default is 'native'.
+  --target <name>   Build for this target. The default is 'native', which is
+                    this machine. 'mps2-an386' is a Cortex-M4 board in QEMU.
 
 Options for build:
-  -o <path>         Write the executable file to this path. The default
-                    is the name of the source file with no extension.
+  -o <path>         Write the executable file to this path. The default is
+                    the name of the source file with no extension, or with
+                    '.elf' for 'mps2-an386'.
 
 Options:
   --help            Show this help text.

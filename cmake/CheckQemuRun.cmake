@@ -8,6 +8,9 @@
 # output to stderr. QEMU's own messages stay on stderr. When the program
 # stops, QEMU exits with the exit code of the program.
 #
+# `gurat run` has the same QEMU command in src/gurat/driver/Driver.cpp. Change
+# them together.
+#
 # Usage: cmake -DQEMU=<qemu-system-arm> -DELF=<program>
 #              [-DEXPECTED_STDOUT=<file>] [-DEXPECTED_EXIT=<code>]
 #              -P CheckQemuRun.cmake

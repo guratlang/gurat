@@ -5,6 +5,14 @@ add_test(NAME golden-native
   COMMAND golden-runner --target native --gurat $<TARGET_FILE:gurat>
           "${CMAKE_CURRENT_SOURCE_DIR}/golden")
 
+# All golden tests for the QEMU board mps2-an386.
+if(GURAT_CORTEX_M_LIBS)
+  add_test(NAME golden-mps2-an386
+    COMMAND golden-runner --target mps2-an386 --gurat $<TARGET_FILE:gurat>
+            "${CMAKE_CURRENT_SOURCE_DIR}/golden")
+  set_tests_properties(golden-mps2-an386 PROPERTIES LABELS mps2-an386)
+endif()
+
 find_program(GURAT_SH sh REQUIRED)
 
 # Programs that exit with 126 or 127. The golden runner cannot test them: the
@@ -16,6 +24,12 @@ foreach(Code 126 127)
             $<TARGET_FILE:gurat>
             "${CMAKE_CURRENT_SOURCE_DIR}/run/exit-code-${Code}.gur")
 endforeach()
+
+# The program reads the input of gurat. 73 is the code of the letter I.
+add_test(NAME run-reads-input
+  COMMAND "${GURAT_SH}" -c "echo I | \"$1\" run \"$2\"; test $? -eq 73" sh
+          $<TARGET_FILE:gurat>
+          "${CMAKE_CURRENT_SOURCE_DIR}/run/read-input.gur")
 
 # The program stops itself with SIGTERM. Then gurat stops with the same signal.
 add_test(NAME run-raise
@@ -74,6 +88,49 @@ set_tests_properties(run-unknown-symbol PROPERTIES
   ENVIRONMENT "C_INCLUDE_PATH=."
   PASS_REGULAR_EXPRESSION
   "undefined symbol: not_in_the_c_library.*help: this version of Gurat can call only the functions of the C library.*exit code 2")
+
+if(GURAT_CORTEX_M_LIBS)
+  # QEMU exits with 0 after these signals, but gurat must stop with the signal.
+  add_stop_signal_test(int-mps2-an386 stop-signal-mps2-an386.gur INT all 130)
+  add_stop_signal_test(term-only-gurat-mps2-an386 stop-signal-mps2-an386.gur
+    TERM gurat 143)
+  # QEMU does not have a handler for this signal.
+  add_stop_signal_test(quit-mps2-an386 stop-signal-mps2-an386.gur QUIT all 131)
+  set_tests_properties(run-stop-signal-int-mps2-an386
+    run-stop-signal-term-only-gurat-mps2-an386 run-stop-signal-quit-mps2-an386
+    PROPERTIES LABELS mps2-an386 ENVIRONMENT "TARGET=mps2-an386")
+
+  # QEMU does not read the input of gurat, so the next command still gets it.
+  add_test(NAME run-keeps-input-mps2-an386
+    COMMAND "${GURAT_SH}" -c
+            "echo input | { \"$1\" run \"$2\" --target mps2-an386; cat; }" sh
+            $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/hello.gur")
+  set_tests_properties(run-keeps-input-mps2-an386 PROPERTIES
+    LABELS mps2-an386
+    PASS_REGULAR_EXPRESSION "^Hello\ninput\n$")
+
+  # The C library of the board declares functions that need an operating system,
+  # but the program cannot link them.
+  add_test(NAME run-needs-operating-system-mps2-an386
+    COMMAND "${GURAT_SH}" -c
+            "\"$1\" run needs-operating-system.gur --target mps2-an386 2>&1; echo \"exit code $?\""
+            sh $<TARGET_FILE:gurat>
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/run")
+  set_tests_properties(run-needs-operating-system-mps2-an386 PROPERTIES
+    LABELS mps2-an386
+    PASS_REGULAR_EXPRESSION
+    "undefined symbol: fork.*help: .* a function that needs an operating system does not work on 'mps2-an386'.*exit code 2")
+else()
+  # This gurat does not know where the Cortex-M libraries are.
+  add_test(NAME build-no-cortex-m-libs
+    COMMAND "${GURAT_SH}" -c
+            "\"$1\" build hello.gur --target mps2-an386 2>&1; echo \"exit code $?\""
+            sh $<TARGET_FILE:gurat>
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/run")
+  set_tests_properties(build-no-cortex-m-libs PROPERTIES
+    PASS_REGULAR_EXPRESSION
+    "^error: cannot find the Cortex-M libraries.*help: run 'sh scripts/build-cortex-m-libs.sh.*-DGURAT_CORTEX_M_LIBS=.*exit code 2")
+endif()
 
 # Tests of the runner itself. They use the shell as the program under test,
 # so that each test can make the output that it needs with a small script.
@@ -236,8 +293,7 @@ else()
 endif()
 
 # The C programs on the QEMU board mps2-an386. They check the Cortex-M
-# libraries, the linker script and the QEMU command before the compiler can
-# make programs for this target.
+# libraries, the linker script and the QEMU command without the compiler.
 if(GURAT_CORTEX_M_LIBS)
   gurat_add_mps2_an386_test(c-hello-mps2-an386
     SOURCE "${PROJECT_SOURCE_DIR}/reference/hello.c"

@@ -7,6 +7,7 @@
 #include "gurat/diagnostics/Diagnostic.h"
 #include "gurat/ir/Type.h"
 #include "gurat/syntax/Ast.h"
+#include "gurat/target/Target.h"
 
 #include <expected>
 #include <vector>
@@ -28,10 +29,11 @@ struct SemanticInfo {
   CHeader CDeclarations;
 };
 
-/// Read the C headers that a file imports, and check its names and its types.
-/// On failure, the list has all errors in source order.
+/// Read the C headers that a file imports, for a target, and check the names
+/// and the types of the file. On failure, the list has all errors in source
+/// order.
 std::expected<SemanticInfo, std::vector<Diagnostic>>
-analyze(const ast::File &Tree);
+analyze(const ast::File &Tree, Target BuildTarget);
 
 } // namespace gurat
 

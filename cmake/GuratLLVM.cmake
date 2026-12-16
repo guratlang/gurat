@@ -29,6 +29,13 @@ if(NOT LLVM_VERSION_MAJOR EQUAL GURAT_LLVM_MAJOR)
     "${LLVM_PACKAGE_VERSION} in ${LLVM_DIR}.\n" ${_gurat_llvm_install_help})
 endif()
 
+# Gurat always makes Cortex-M programs too, so a user can select the target.
+if(NOT "ARM" IN_LIST LLVM_TARGETS_TO_BUILD)
+  message(FATAL_ERROR
+    "The LLVM in ${LLVM_DIR} cannot make code for Arm.\n"
+    ${_gurat_llvm_install_help})
+endif()
+
 # Clang and LLD must come from the same LLVM install, so look next to it
 # first.
 find_package(Clang CONFIG
@@ -58,7 +65,7 @@ if(LLVM_LINK_LLVM_DYLIB)
 else()
   llvm_map_components_to_libnames(GURAT_LLVM_SUPPORT_LIBS support)
   llvm_map_components_to_libnames(GURAT_LLVM_COMPILER_LIBS
-    analysis core mc native passes support target targetparser)
+    analysis arm core mc native passes support target targetparser)
 endif()
 # Clang has the same choice.
 if(CLANG_LINK_CLANG_DYLIB)

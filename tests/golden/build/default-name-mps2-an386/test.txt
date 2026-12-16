@@ -1,0 +1,3 @@
+args: build main.gur
+targets: mps2-an386
+expect-file: main.elf

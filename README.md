@@ -14,8 +14,8 @@ Source files use the extension `.gur`.
 > programs. The language, the command line and the file formats can change at any
 > time. Do not use Gurat in a real project.
 
-Today, a program can only call functions and return an exit code, and it runs
-only on Linux x86-64:
+Today, a program can only call functions and return an exit code. It runs on
+Linux x86-64 and on a Cortex-M4 board in QEMU:
 
 ```text
 import c "stdio.h"
@@ -37,11 +37,25 @@ $ ./hello
 Hello from Gurat
 ```
 
+The option `--target mps2-an386` makes a program for a Cortex-M4
+microcontroller. `gurat run` then starts it in QEMU, and no separate Arm
+compiler or linker is necessary (see
+[Cortex-M in QEMU](#cortex-m-in-qemu)):
+
+```console
+$ gurat run --target mps2-an386 hello.gur
+Hello from Gurat
+$ gurat build --target mps2-an386 hello.gur
+$ file hello.elf
+hello.elf: ELF 32-bit LSB executable, ARM, EABI5 version 1 (SYSV), statically linked, with debug_info, not stripped
+```
+
 `import c "<header>"` reads a C header with Clang, and then the program can
 call the C functions in it. This version can call only C functions with the
 types `int` (`i32` in Gurat), `char *` and `const char *` (`cstr` in Gurat).
 A string literal goes to a C function with no copy. The compiler searches the
-same folders for the header as `clang` does for `#include <...>`.
+same folders for the header as `clang` does for `#include <...>`. For
+`mps2-an386`, it reads the headers of picolibc.
 
 A `main` with no return type exits with 0. A new line ends a statement.
 
@@ -127,17 +141,16 @@ The presets are:
 | `debug`    | Daily work. Debug information, no optimization.                   |
 | `release`  | Optimized build.                                                  |
 | `asan`     | Debug build with AddressSanitizer and UndefinedBehaviorSanitizer. |
-| `cortex-m` | Debug build, and only the tests on the QEMU board `mps2-an386`.   |
+| `cortex-m` | Debug build that can also make Cortex-M programs, and only the tests on the QEMU board `mps2-an386`. |
 
 To run only one step, use `cmake --preset <name>`,
 `cmake --build --preset <name>` or `ctest --preset <name>`.
 
 ### Cortex-M in QEMU
 
-Gurat is also for Cortex-M microcontrollers. The Cortex-M tests run programs
-on the QEMU board `mps2-an386` (Cortex-M4 with FPU). The compiler cannot make
-Cortex-M programs yet, so today these tests run C programs only: the
-reference program `reference/hello.c` and the tests in `tests/cortex-m/`.
+Gurat is also for Cortex-M microcontrollers. The target `mps2-an386` is a
+board with a Cortex-M4 and an FPU, and QEMU can run its programs on your
+machine.
 
 You need QEMU, meson and xz in addition to the packages above:
 
@@ -150,12 +163,28 @@ The C library ([picolibc](https://github.com/picolibc/picolibc)) and the
 compiler-rt builtins for this target do not come in the Linux packages. The
 script [`scripts/build-cortex-m-libs.sh`](scripts/build-cortex-m-libs.sh)
 downloads pinned source releases, checks them and builds them with Clang 23.
-Then the `cortex-m` preset builds the programs and runs them in QEMU:
+Then the `cortex-m` preset builds `gurat` with these libraries, and runs the
+tests in QEMU:
 
 ```sh
 sh scripts/build-cortex-m-libs.sh build/cortex-m-libs
 cmake --workflow --preset cortex-m
+build/cortex-m/src/gurat/gurat run --target mps2-an386 hello.gur
 ```
+
+For the other presets, set the CMake option `GURAT_CORTEX_M_LIBS` to the folder
+of the libraries. `gurat` reads the libraries from this folder each time it
+makes a Cortex-M program, so do not move the folder or the repository.
+
+A program on the board is different from a program on Linux:
+
+- The program uses semihosting: QEMU writes its output to stdout, and the exit
+  code of `main` becomes the exit code of `gurat run`. The error output of the
+  program also goes to stdout.
+- The program gets no input. A function that reads input, for example
+  `getchar`, waits until you stop `gurat` with Ctrl-C.
+- The board has no operating system, so functions such as `system` and `fork`
+  do not work, and `getenv` finds no variables.
 
 ## Tests
 

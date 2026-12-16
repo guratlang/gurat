@@ -167,6 +167,13 @@ help: did you mean `puts` (from "stdio.h")?
 
 - C library: picolibc with semihosting, plus the compiler-rt builtins, built by the M0 script. The Gurat program and the C reference use the same libraries. Output comes on stdout through the M0 QEMU command; the exit code of `main` becomes the QEMU exit code.
 - In daily work and in CI, `gurat` finds the Cortex-M target libraries (built by the M0 script) through a CMake option set at build time. The release binary with these libraries inside is M6.
+- When these libraries are not there, for example because `gurat` was built without the CMake option, `build` and `run` for `mps2-an386` write an error with a `help:` line that names the script and the option, and exit with 2.
+- The error output of the program (`stderr` in C) also comes on stdout, because semihosting has only one console in QEMU.
+- The program gets no input: `gurat run` gives QEMU an empty stdin. So QEMU does not change the settings of the terminal and does not read the keys of the user. A function that reads input waits until the user stops `gurat run`.
+- A signal of the user (for example Ctrl-C) stops QEMU, and QEMU then exits with 0. `gurat run` stops with the signal, the same as for `native`. QEMU ignores a closed pipe, so the program continues to its end.
+- The board has no operating system, so it has no signals. `abort` ends the program with the exit code of picolibc (134), and a hardware fault writes the registers and ends the program with 1.
+- A C function that needs an operating system (for example `system`) is in the headers of picolibc, but a program that calls it cannot link. The error has a `help:` line that tells this, and the exit code is 2.
+- A C header that picolibc does not have gives the error for an unknown header. Its `help:` line tells that the C library of the board has fewer headers.
 - CI: the `cortex-m` job (from M0) builds `gurat` and runs all golden tests for the `mps2-an386` target in QEMU.
 
 ### Benchmark harness (R8.2)

@@ -1,0 +1,2 @@
+error: cannot find 'qemu-system-arm', which runs the programs for 'mps2-an386'
+help: install it (Arch Linux: sudo pacman -S qemu-system-arm, Ubuntu: sudo apt install qemu-system-arm)

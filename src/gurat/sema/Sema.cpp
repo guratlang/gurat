@@ -9,6 +9,7 @@
 #include "gurat/support/EditDistance.h"
 #include "gurat/support/Utf8.h"
 #include "gurat/syntax/Ast.h"
+#include "gurat/target/Target.h"
 
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
@@ -87,6 +88,8 @@ std::string formatSignature(llvm::StringRef Name, const Signature &Function) {
 
 class Analyzer {
 public:
+  explicit Analyzer(Target AnalyzedTarget) : BuildTarget(AnalyzedTarget) {}
+
   std::expected<SemanticInfo, std::vector<Diagnostic>>
   analyzeFile(const ast::File &Tree);
 
@@ -137,6 +140,7 @@ private:
            std::move(Help));
   }
 
+  Target BuildTarget;
   SemanticInfo Info;
   // The Gurat functions. A function with an unknown type has no value.
   llvm::StringMap<std::optional<Signature>> Functions;
@@ -367,13 +371,18 @@ void Analyzer::checkBody(const ast::Function &Function,
 }
 
 void Analyzer::importCHeader(const ast::CImport &Import) {
-  auto Header = readCHeader(Import.Header);
+  auto Header = readCHeader(Import.Header, BuildTarget);
   if (!Header) {
     HasUnknownCHeader = true;
     std::string Name = makePrintable(Import.Header);
     if (Header.error().IsNotFound)
       report(Import.HeaderRange, "cannot find the C header `" + Name + "`",
-             "correct the name, or install the package that has this header");
+             BuildTarget == Target::Native
+                 ? "correct the name, or install the package that has this "
+                   "header"
+                 : "correct the name, or use a different header: `mps2-an386` "
+                   "has no operating system, so its C library has fewer "
+                   "headers");
     else
       report(Import.HeaderRange,
              "Clang cannot read the C header `" + Name +
@@ -454,6 +463,6 @@ Analyzer::analyzeFile(const ast::File &Tree) {
 }
 
 std::expected<SemanticInfo, std::vector<Diagnostic>>
-gurat::analyze(const ast::File &Tree) {
-  return Analyzer().analyzeFile(Tree);
+gurat::analyze(const ast::File &Tree, Target BuildTarget) {
+  return Analyzer(BuildTarget).analyzeFile(Tree);
 }
