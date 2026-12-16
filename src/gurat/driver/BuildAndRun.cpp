@@ -316,6 +316,10 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
 
 } // namespace
 
+std::expected<void, SetupError> gurat::checkBuildTarget(Target BuildTarget) {
+  return checkTargetLibraries(BuildTarget);
+}
+
 std::expected<int, SetupError> gurat::buildAndRun(const ir::Module &Program,
                                                   const CommandLine &Command) {
   // The destructors run in the opposite order: first gurat removes the folder,

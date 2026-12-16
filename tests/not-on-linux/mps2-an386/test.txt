@@ -1,0 +1,1 @@
+args: build main.gur --target mps2-an386

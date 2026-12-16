@@ -23,6 +23,9 @@ $Tar = $Archive -replace '\.zst$', ''
 if (Test-Path $Folder) {
   throw "'$Folder' exists already"
 }
+if (-not (Get-Command zstd -ErrorAction SilentlyContinue)) {
+  throw 'cannot find zstd in PATH'
+}
 curl.exe --fail --silent --show-error --location --retry 3 --output $Archive $Url
 if ($LASTEXITCODE -ne 0) { throw "cannot download $Url" }
 try {
@@ -36,6 +39,10 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "cannot decompress $Name" }
   & "$env:SystemRoot\System32\tar.exe" -xf $Tar -C $Folder --strip-components 1
   if ($LASTEXITCODE -ne 0) { throw "cannot unpack $Name" }
+} catch {
+  # An incomplete folder must not stop the next run of this script.
+  Remove-Item -Recurse -Force $Folder -ErrorAction SilentlyContinue
+  throw
 } finally {
   Remove-Item $Archive, $Tar -ErrorAction SilentlyContinue
 }

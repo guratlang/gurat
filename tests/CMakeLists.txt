@@ -6,15 +6,10 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_test(NAME golden-frontend
     COMMAND golden-runner --gurat $<TARGET_FILE:gurat>
             "${CMAKE_CURRENT_SOURCE_DIR}/golden/frontend")
-  # The source file is correct, so the error comes after the front end.
-  foreach(Command build run)
-    add_test(NAME ${Command}-not-on-linux
-      COMMAND gurat ${Command}
-              "${CMAKE_CURRENT_SOURCE_DIR}/run/exit-code-126.gur")
-    set_tests_properties(${Command}-not-on-linux PROPERTIES
-      PASS_REGULAR_EXPRESSION
-      "^error: this version of Gurat can make programs only on Linux\r?\nhelp: ")
-  endforeach()
+  # The errors of gurat when it cannot make a program on this system.
+  add_test(NAME golden-not-on-linux
+    COMMAND golden-runner --gurat $<TARGET_FILE:gurat>
+            "${CMAKE_CURRENT_SOURCE_DIR}/not-on-linux")
   return()
 endif()
 

@@ -14,7 +14,6 @@
 #include "gurat/sema/Sema.h"
 #include "gurat/syntax/Ast.h"
 #include "gurat/syntax/Parser.h"
-#include "gurat/target/Target.h"
 
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/StringRef.h"
@@ -102,7 +101,7 @@ int buildOrRun(const CommandLine &Command) {
                    "': " + Source.getError().message(),
         .Help = "",
     });
-  if (auto Found = checkTargetLibraries(Command.BuildTarget); !Found)
+  if (auto Found = checkBuildTarget(Command.BuildTarget); !Found)
     return fail(Found.error());
   auto Program = compileToIr(Command, (*Source)->getBuffer());
   if (!Program)
