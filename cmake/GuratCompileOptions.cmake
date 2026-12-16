@@ -15,10 +15,16 @@ if(MSVC)
   # The official LLVM archive uses the static release runtime in all its
   # libraries, and one program can have only one runtime.
   set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
+  # MSVC gives warnings 4244 (a conversion that can lose data) and 4702 (code
+  # that cannot run) also for templates in the LLVM headers, which are SYSTEM
+  # headers. On Linux, -Wconversion finds these conversions in Gurat code.
   target_compile_options(gurat_compile_options INTERFACE
     /W4
     /WX
+    /wd4244
+    /wd4702
     /permissive-
+    /Zc:preprocessor
     /EHs-c-
     /GR-
     /utf-8)

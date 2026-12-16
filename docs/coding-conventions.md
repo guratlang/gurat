@@ -135,7 +135,8 @@ GCC only:
 MSVC (the optional Windows job):
 
 ```text
-/W4 /WX /permissive- /EHs-c- /D_HAS_EXCEPTIONS=0 /GR- /utf-8
+/W4 /WX /wd4244 /wd4702 /permissive- /Zc:preprocessor
+/EHs-c- /D_HAS_EXCEPTIONS=0 /GR- /utf-8
 ```
 
 The LLVM, Clang and LLD headers are SYSTEM headers, so these warnings apply

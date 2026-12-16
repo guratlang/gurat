@@ -32,6 +32,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 else()
   target_sources(gurat PRIVATE driver/BuildAndRunUnsupported.cpp)
 endif()
+if(MSVC)
+  target_sources(gurat PRIVATE support/MsvcClangFix.cpp)
+  target_compile_options(gurat PRIVATE /FIgurat/support/MsvcClangFix.h)
+endif()
 target_include_directories(gurat PRIVATE
   "${PROJECT_SOURCE_DIR}/src"
   "${CMAKE_CURRENT_BINARY_DIR}/include")

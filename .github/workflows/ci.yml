@@ -135,11 +135,12 @@ jobs:
         run: cmake --preset debug
       - name: Run clang-tidy on all C++ files
         run: sh scripts/check-tidy.sh build/debug
-      # The build on Linux does not use this file.
-      - name: Run clang-tidy on the file for Windows and macOS
+      # The build on Linux does not use these files.
+      - name: Run clang-tidy on the files for Windows and macOS
         run: >
           sh scripts/check-tidy.sh build/debug
           src/gurat/driver/BuildAndRunUnsupported.cpp
+          src/gurat/support/MsvcClangFix.cpp
 
   # The next two jobs are optional: the rules for develop and main do not
   # require them. gurat cannot make programs on these systems yet, so the jobs
