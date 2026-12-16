@@ -1,0 +1,5 @@
+import c "main.h"
+
+fn main() -> i32 {
+    return 7
+}

@@ -1,0 +1,7 @@
+error: Clang cannot read the C header `open.h`: expected function body after function declarator
+ --> main.gur:1:10
+  |
+1 | import c "open.h"
+  |          ^^^^^^^^
+  |
+help: make sure that a C program with only `#include <open.h>` compiles

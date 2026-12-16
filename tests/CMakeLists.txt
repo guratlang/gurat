@@ -37,6 +37,19 @@ add_stop_signal_test(int-only-gurat stop-signal.gur INT gurat 130)
 add_stop_signal_test(term-only-gurat stop-signal.gur TERM gurat 143)
 # A program can also continue after a signal. Then it gives the exit code.
 add_stop_signal_test(handled stop-signal-handled.gur INT all 7)
+add_stop_signal_test(then-abort stop-signal-then-abort.gur INT all 1)
+set_tests_properties(run-stop-signal-then-abort PROPERTIES
+  ENVIRONMENT "EXPECTED_ERROR=error: the program stopped: Aborted")
+add_stop_signal_test(ignored stop-signal-ignored.gur HUP all 7)
+set_tests_properties(run-stop-signal-ignored PROPERTIES
+  ENVIRONMENT "IGNORED_SIGNAL=HUP")
+
+# Write an error to a closed pipe.
+add_test(NAME run-closed-pipe
+  COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/run/closed-pipe.sh"
+          $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/abort.gur"
+          "${CMAKE_CURRENT_BINARY_DIR}/run-closed-pipe")
+set_tests_properties(run-closed-pipe PROPERTIES TIMEOUT 120)
 
 # Tests of the runner itself. They use the shell as the program under test,
 # so that each test can make the output that it needs with a small script.

@@ -1,0 +1,7 @@
+error: unknown name `__builtin_abs`
+ --> main.gur:4:12
+  |
+4 |     return __builtin_abs(7)
+  |            ^^^^^^^^^^^^^
+  |
+help: declare it, or import the C header that declares it

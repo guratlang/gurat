@@ -11,10 +11,10 @@
 
 namespace gurat {
 
-/// Holds back the signals that stop a program, for example from Ctrl-C, while
-/// gurat has temporary files. The destructor stops gurat with the signal, so
-/// make this object before the temporary files. Only one object can exist at a
-/// time.
+/// Holds back the signals that stop a program, for example from Ctrl-C or from
+/// a closed pipe, while gurat has temporary files. The destructor stops gurat
+/// with the signal, so make this object before the temporary files. Only one
+/// object can exist at a time.
 class StopSignals {
 public:
   StopSignals();
@@ -36,15 +36,19 @@ public:
   void startForwarding(pid_t Process);
   void stopForwarding();
 
+  /// Between these two calls, a signal waits and no signal handler runs. A
+  /// library that has its own signal handlers needs this.
+  void block();
+  void unblock();
+
 private:
-  static constexpr std::array<int, 4> Signals = {
-      SIGHUP,
-      SIGINT,
-      SIGQUIT,
-      SIGTERM,
+  static constexpr std::array<int, 5> Signals = {
+      SIGHUP, SIGINT, SIGPIPE, SIGQUIT, SIGTERM,
   };
   // The settings before this object, in the order of Signals.
   std::array<struct sigaction, Signals.size()> OldActions = {};
+  // The signals that were blocked before block().
+  sigset_t OldMask = {};
 };
 
 } // namespace gurat

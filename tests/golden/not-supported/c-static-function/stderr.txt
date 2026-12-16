@@ -1,0 +1,7 @@
+error: C function `hidden` cannot be imported yet
+ --> main.gur:4:5
+  |
+4 |     hidden()
+  |     ^^^^^^
+  |
+help: it is `static` in the header: this version of Gurat can call only functions of a C library

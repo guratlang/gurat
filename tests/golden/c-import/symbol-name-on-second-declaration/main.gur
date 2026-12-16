@@ -1,0 +1,5 @@
+import c "names.h"
+
+fn main() {
+    print_line("Hello")
+}

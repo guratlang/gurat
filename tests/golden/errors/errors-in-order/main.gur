@@ -1,0 +1,7 @@
+fn main() {
+    first()
+}
+
+fn second() -> third {
+    return 0
+}

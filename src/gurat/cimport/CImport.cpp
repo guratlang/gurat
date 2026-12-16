@@ -12,6 +12,7 @@
 #include "clang/AST/Mangle.h"
 #include "clang/AST/Type.h"
 #include "clang/Basic/Diagnostic.h"
+#include "clang/Basic/DiagnosticLex.h"
 #include "clang/Basic/DiagnosticOptions.h"
 #include "clang/Basic/SourceManager.h"
 #include "clang/Basic/Specifiers.h"
@@ -70,6 +71,9 @@ importSignature(const clang::FunctionDecl &Function) {
   if (Function.isDefined())
     return std::unexpected("its code is in the header: this version of Gurat "
                            "can call only functions of a C library");
+  if (Function.getStorageClass() == clang::SC_Static)
+    return std::unexpected("it is `static` in the header: this version of "
+                           "Gurat can call only functions of a C library");
   const auto *CType = Function.getType()->getAs<clang::FunctionProtoType>();
   if (CType == nullptr)
     return std::unexpected("the header does not give the types of its "
@@ -180,12 +184,11 @@ private:
     }
   }
 
-  // The first declaration of a name wins.
+  // The first declaration of a name that is not a function wins.
   void addUnsupportedName(llvm::StringRef Name, llvm::StringRef Kind,
                           llvm::StringRef Help) {
-    if (!Result->Functions.contains(Name))
-      Result->UnsupportedNames.try_emplace(
-          Name, UnsupportedCName{.Kind = Kind.str(), .Help = Help.str()});
+    Result->UnsupportedNames.try_emplace(
+        Name, UnsupportedCName{.Kind = Kind.str(), .Help = Help.str()});
   }
 
   CHeader *Result;
@@ -218,13 +221,16 @@ public:
     if (Level < clang::DiagnosticsEngine::Error || First)
       return;
     First = CHeaderError();
-    if (Info.hasSourceManager()) {
-      // The main file only includes the header, so it has no other errors.
-      First->IsNotFound =
-          Info.getSourceManager().isInMainFile(Info.getLocation());
+    // Clang finds some errors of the header only after its end. Then the
+    // position is in the main file, which the user does not know.
+    bool IsInMainFile =
+        Info.hasSourceManager() &&
+        Info.getSourceManager().isInMainFile(Info.getLocation());
+    First->IsNotFound =
+        IsInMainFile && Info.getID() == clang::diag::err_pp_file_not_found;
+    if (Info.hasSourceManager() && !IsInMainFile)
       First->Message =
           Info.getLocation().printToString(Info.getSourceManager()) + ": ";
-    }
     llvm::SmallString<128> Text;
     Info.FormatDiagnostic(Text);
     First->Message += Text;

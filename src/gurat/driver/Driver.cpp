@@ -150,11 +150,17 @@ std::expected<ir::Module, int> compileToIr(const CommandLine &Command,
 // Write the program to ProgramPath. The object file goes into Folder.
 std::expected<void, SetupError> makeProgram(const ir::Module &Program,
                                             const TemporaryFolder &Folder,
-                                            llvm::StringRef ProgramPath) {
+                                            llvm::StringRef ProgramPath,
+                                            StopSignals &Signals) {
   std::string ObjectPath = Folder.file("program.o");
   if (auto Written = writeObjectFile(Program, ObjectPath); !Written)
     return Written;
-  return linkProgram(ObjectPath, ProgramPath);
+  // LLD has a signal handler that removes its output file. Then LLD cannot
+  // complete its work and writes an error that has no meaning for the user.
+  Signals.block();
+  auto Linked = linkProgram(ObjectPath, ProgramPath);
+  Signals.unblock();
+  return Linked;
 }
 
 // A device such as /dev/null, or a pipe.
@@ -189,7 +195,8 @@ prepareOutputPath(llvm::StringRef OutputPath) {
 
 std::expected<void, SetupError> buildProgram(const ir::Module &Program,
                                              const CommandLine &Command,
-                                             const TemporaryFolder &Folder) {
+                                             const TemporaryFolder &Folder,
+                                             StopSignals &Signals) {
   std::string OutputPath = Command.OutputPath;
   if (OutputPath.empty())
     OutputPath = path::stem(Command.InputPath).str();
@@ -204,11 +211,11 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
         .Help = "",
     });
   if (!isDevice(OutputPath))
-    return makeProgram(Program, Folder, OutputPath);
+    return makeProgram(Program, Folder, OutputPath, Signals);
   // LLD stops gurat when it cannot write to a device, so LLD writes a file and
   // gurat copies it.
   std::string ProgramPath = Folder.file("program");
-  if (auto Made = makeProgram(Program, Folder, ProgramPath); !Made)
+  if (auto Made = makeProgram(Program, Folder, ProgramPath, Signals); !Made)
     return Made;
   if (std::error_code EC = fs::copy_file(ProgramPath, OutputPath))
     return std::unexpected(SetupError{
@@ -225,7 +232,7 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
                                           const TemporaryFolder &Folder,
                                           StopSignals &Signals) {
   std::string ProgramPath = Folder.file(path::stem(Command.InputPath));
-  if (auto Made = makeProgram(Program, Folder, ProgramPath); !Made)
+  if (auto Made = makeProgram(Program, Folder, ProgramPath, Signals); !Made)
     return std::unexpected(Made.error());
   if (Signals.received() != 0)
     return ExitInputError;
@@ -314,7 +321,7 @@ int buildOrRun(const CommandLine &Command) {
     auto ExitCode = runProgram(*Program, Command, *Folder, Signals);
     return ExitCode ? *ExitCode : fail(ExitCode.error());
   }
-  if (auto Built = buildProgram(*Program, Command, *Folder); !Built)
+  if (auto Built = buildProgram(*Program, Command, *Folder, Signals); !Built)
     return fail(Built.error());
   return ExitSuccess;
 }

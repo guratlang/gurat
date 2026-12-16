@@ -1,7 +1,7 @@
 error: this is not the name of a C header
  --> main.gur:1:10
   |
-1 | import c "stdio.h>\nint x;"
-  |          ^^^^^^^^^^^^^^^^^^
+1 | import c "stdio.h\n"
+  |          ^^^^^^^^^^^
   |
 help: write the name the same as between `<` and `>` in C, for example `stdio.h`

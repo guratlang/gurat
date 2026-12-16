@@ -1,4 +1,4 @@
-import c "stdio.h>\nint x;"
+import c "stdio.h\n"
 
 fn main() {
 }

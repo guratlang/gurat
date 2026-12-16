@@ -31,8 +31,8 @@ struct UnsupportedCName {
 
 /// What Gurat knows about the declarations of a C header.
 struct CHeader {
+  /// A name can be in both maps. Then it means the function.
   llvm::StringMap<CFunction> Functions;
-  /// A name is never in both maps of one header.
   llvm::StringMap<UnsupportedCName> UnsupportedNames;
 };
 

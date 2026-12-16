@@ -67,4 +67,17 @@ void StopSignals::startForwarding(pid_t Process) {
 
 void StopSignals::stopForwarding() { ForwardProcess = 0; }
 
+void StopSignals::block() {
+  // NOLINTNEXTLINE(misc-include-cleaner): <signal.h> gives sigset_t
+  sigset_t Blocked;
+  ::sigemptyset(&Blocked);
+  for (int Signal : Signals)
+    ::sigaddset(&Blocked, Signal);
+  ::pthread_sigmask(SIG_BLOCK, &Blocked, &OldMask);
+}
+
+void StopSignals::unblock() {
+  ::pthread_sigmask(SIG_SETMASK, &OldMask, /*oldmask=*/nullptr);
+}
+
 // NOLINTEND(readability-convert-member-functions-to-static)

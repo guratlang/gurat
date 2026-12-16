@@ -89,12 +89,6 @@ public:
   analyzeFile(const ast::File &Tree);
 
 private:
-  // A function that a name in the source can mean.
-  struct Callee {
-    Signature Type;
-    bool IsCFunction = false;
-  };
-
   void importCHeader(const ast::CImport &Import);
   void declareFunction(const ast::Function &Function);
   void checkBody(const ast::Function &Function, std::optional<Type> ReturnType);
@@ -113,7 +107,7 @@ private:
   bool reportUnsupportedCName(const ast::Name &Name);
 
   // Find a function, or give no value after an error.
-  std::optional<Callee> findFunction(const ast::Name &Name);
+  std::optional<Signature> findFunction(const ast::Name &Name);
 
   void report(std::optional<SourceRange> Range, std::string Message,
               std::string Help) {
@@ -157,15 +151,12 @@ bool Analyzer::reportUnsupportedCName(const ast::Name &Name) {
   return true;
 }
 
-std::optional<Analyzer::Callee> Analyzer::findFunction(const ast::Name &Name) {
-  if (auto Entry = Functions.find(Name.Text); Entry != Functions.end()) {
-    if (!Entry->second)
-      return std::nullopt;
-    return Callee{.Type = *Entry->second, .IsCFunction = false};
-  }
+std::optional<Signature> Analyzer::findFunction(const ast::Name &Name) {
+  if (auto Entry = Functions.find(Name.Text); Entry != Functions.end())
+    return Entry->second;
   const auto &CFunctions = Info.CDeclarations.Functions;
   if (auto Entry = CFunctions.find(Name.Text); Entry != CFunctions.end())
-    return Callee{.Type = Entry->second.Type, .IsCFunction = true};
+    return Entry->second.Type;
   // The wrong name of a header must not give an error for each of its names.
   if (!reportUnsupportedCName(Name) && !HasUnknownCHeader)
     report(Name.Range, "unknown name `" + Name.Text.str() + "`",
@@ -174,38 +165,37 @@ std::optional<Analyzer::Callee> Analyzer::findFunction(const ast::Name &Name) {
 }
 
 std::optional<Type> Analyzer::checkCall(const ast::Call &Call) {
-  std::optional<Callee> Function = findFunction(Call.Callee);
+  std::optional<Signature> Expected = findFunction(Call.Callee);
   std::vector<std::optional<Type>> Arguments;
   Arguments.reserve(Call.Arguments.size());
   for (const ast::Expression &Argument : Call.Arguments)
     Arguments.push_back(checkValue(Argument));
-  if (!Function)
+  if (!Expected)
     return std::nullopt;
 
   llvm::StringRef Name = Call.Callee.Text;
-  const Signature &Expected = Function->Type;
   std::string Help = "the call must match the function `" +
-                     formatSignature(Name, Expected) + "`";
-  std::size_t Count = Expected.Parameters.size();
+                     formatSignature(Name, *Expected) + "`";
+  std::size_t Count = Expected->Parameters.size();
   if (Arguments.size() < Count ||
-      (Arguments.size() > Count && !Expected.IsVariadic)) {
-    bool IsOne = Count == 1 && !Expected.IsVariadic;
+      (Arguments.size() > Count && !Expected->IsVariadic)) {
+    bool IsOne = Count == 1 && !Expected->IsVariadic;
     report(Call.Callee.Range,
            llvm::formatv("`{0}` needs {1}{2} argument{3}, but this call has "
                          "{4}",
-                         Name, Count, Expected.IsVariadic ? " or more" : "",
+                         Name, Count, Expected->IsVariadic ? " or more" : "",
                          IsOne ? "" : "s", Arguments.size())
                .str(),
            Help);
-    return Expected.ReturnType;
+    return Expected->ReturnType;
   }
   // The arguments after the parameters of a variadic function can have all
   // types.
   for (const auto &[Parameter, Actual, Argument] :
-       llvm::zip_first(Expected.Parameters, Arguments, Call.Arguments))
+       llvm::zip_first(Expected->Parameters, Arguments, Call.Arguments))
     if (Actual && !isConvertible(*Actual, Parameter))
       reportWrongType(Argument.Range, *Actual, Parameter, Help);
-  return Expected.ReturnType;
+  return Expected->ReturnType;
 }
 
 std::optional<Type>
@@ -213,9 +203,13 @@ Analyzer::checkExpression(const ast::Expression &Expression) {
   if (const auto *Call = std::get_if<ast::Call>(&Expression.Node))
     return checkCall(*Call);
   if (const auto *Name = std::get_if<ast::Name>(&Expression.Node)) {
-    if (findFunction(*Name))
+    if (std::optional<Signature> Function = findFunction(*Name)) {
+      bool HasArguments = !Function->Parameters.empty();
       report(Name->Range, "a function as a value is not supported yet",
-             "to call the function, write `" + Name->Text.str() + "()`");
+             "to call the function, write `" + Name->Text.str() +
+                 (HasArguments ? "(...)` with its arguments in the `(` and `)`"
+                               : "()`"));
+    }
     return std::nullopt;
   }
   if (std::holds_alternative<ast::StringLiteral>(Expression.Node))
@@ -246,12 +240,12 @@ void Analyzer::checkCallStatement(const ast::Call &Call) {
   if (!Result || *Result == Type::None)
     return;
   std::string Name = Call.Callee.Text.str();
-  if (!Info.CDeclarations.Functions.contains(Name))
+  if (Functions.contains(Name))
     report(Call.Callee.Range,
            "a call that does not use the result of a Gurat function is not "
            "supported yet",
            "use the result of `" + Name + "`, for example `return " + Name +
-               "()`");
+               "()` in a function with the return type `i32`");
 }
 
 void Analyzer::checkReturn(const ast::ReturnStatement &Return,
@@ -316,6 +310,10 @@ void Analyzer::importCHeader(const ast::CImport &Import) {
     Info.CDeclarations.UnsupportedNames.try_emplace(
         Entry.getKey(), std::move(Entry.getValue()));
   for (auto &Entry : Header->Functions) {
+    // The header of a C program can declare `main`. Then the Gurat `main` is
+    // that function.
+    if (Entry.getKey() == MainName)
+      continue;
     CFunctionHeaders.try_emplace(Entry.getKey(), Import.Header);
     Info.CDeclarations.Functions.try_emplace(Entry.getKey(),
                                              std::move(Entry.getValue()));

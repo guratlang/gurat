@@ -23,6 +23,7 @@
 #include "llvm/MC/TargetRegistry.h"
 #include "llvm/Passes/OptimizationLevel.h"
 #include "llvm/Passes/PassBuilder.h"
+#include "llvm/Support/Casting.h"
 #include "llvm/Support/CodeGen.h"
 #include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/FileSystem.h"
@@ -111,37 +112,37 @@ public:
     for (const auto &[Function, Generated] :
          llvm::zip_equal(Program->Functions, Functions))
       for (const ir::Block &Block : Function.Blocks)
-        generateBlock(Block, *Generated);
+        generateBlock(Block,
+                      *llvm::cast<llvm::Function>(Generated.getCallee()));
   }
 
 private:
-  llvm::Function *declareFunction(const ir::Function &Function);
+  llvm::FunctionCallee declareFunction(const ir::Function &Function);
   void generateBlock(const ir::Block &Block, llvm::Function &Generated);
 
   const ir::Module *Program;
   llvm::Module *Result;
   // In the order of Program.Functions.
-  std::vector<llvm::Function *> Functions;
+  std::vector<llvm::FunctionCallee> Functions;
 };
 
-llvm::Function *Generator::declareFunction(const ir::Function &Function) {
+llvm::FunctionCallee Generator::declareFunction(const ir::Function &Function) {
   llvm::FunctionType *Type =
       llvmFunctionType(Function.Type, Result->getContext());
-  bool IsCFunction = Function.Blocks.empty();
+  // Two C functions can have the same name in the object file. Then LLVM gives
+  // the same function for both.
+  if (Function.Blocks.empty())
+    return Result->getOrInsertFunction(Function.Name, Type);
   // The C start-up code calls only main. All other functions stay local, so
   // that their names cannot replace a function of the C library or the start-up
   // files. The '.' keeps their names different from the C names in this module.
-  auto Linkage = Function.IsMain || IsCFunction
-                     ? llvm::GlobalValue::ExternalLinkage
-                     : llvm::GlobalValue::InternalLinkage;
   auto *Generated = llvm::Function::Create(
-      Type, Linkage,
-      Linkage == llvm::GlobalValue::InternalLinkage ? "gurat." + Function.Name
-                                                    : Function.Name,
-      *Result);
+      Type,
+      Function.IsMain ? llvm::GlobalValue::ExternalLinkage
+                      : llvm::GlobalValue::InternalLinkage,
+      Function.IsMain ? Function.Name : "gurat." + Function.Name, *Result);
   // Gurat has no exceptions.
-  if (!IsCFunction)
-    Generated->setDoesNotThrow();
+  Generated->setDoesNotThrow();
   return Generated;
 }
 

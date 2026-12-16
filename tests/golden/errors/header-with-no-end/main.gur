@@ -1,0 +1,4 @@
+import c "open.h"
+
+fn main() {
+}

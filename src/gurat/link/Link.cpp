@@ -64,8 +64,10 @@ gurat::linkProgram(llvm::StringRef ObjectPath, llvm::StringRef ProgramPath) {
 
   SetupError LinkError = {
       .Message = "cannot link '" + ProgramPath.str() + "'",
-      .Help = "if a C library file is missing, install the C development "
-              "files (Arch Linux: base-devel, Ubuntu: build-essential)",
+      .Help = "this version of Gurat can call only the functions of the C "
+              "library; if a file of the C library is missing, install the C "
+              "development files (Arch Linux: base-devel, Ubuntu: "
+              "build-essential)",
   };
   if (!Compilation || Compilation->containsError() ||
       Compilation->getJobs().size() != 1)

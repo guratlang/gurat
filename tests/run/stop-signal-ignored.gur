@@ -1,0 +1,6 @@
+import c "stdlib.h"
+
+fn main() -> i32 {
+    system("echo ready >&2; sleep 3")
+    return 7
+}

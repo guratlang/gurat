@@ -40,6 +40,10 @@ constexpr llvm::StringLiteral ArgumentHelp =
     "write a `,` between two arguments, and the `)` on the same line as the "
     "last argument";
 
+// The parser calls itself for each call in an argument, so a limit is necessary
+// to keep the stack small.
+constexpr unsigned MaximumCallDepth = 256;
+
 std::string makeMissingBraceHelp(const ast::Function &Function) {
   return "add a `}` at the end of the function `" +
          Function.FunctionName.Text.str() + "`";
@@ -229,6 +233,8 @@ private:
   Token Current;
   // The end of the token before Current.
   std::size_t PreviousEnd = 0;
+  // The number of calls that the parser is in.
+  unsigned CallDepth = 0;
 };
 
 } // namespace
@@ -311,6 +317,8 @@ Parser::expect(TokenKind Kind, llvm::StringRef What, llvm::StringRef Help) {
 // The help for text between a statement and the end of its line. To follow the
 // help must not remove correct code.
 std::string Parser::makeStatementEndHelp() const {
+  if (Current.Kind == TokenKind::KeywordImport)
+    return "start each import, each statement and each function on a new line";
   if (Current.Kind == TokenKind::KeywordFn ||
       Current.Kind == TokenKind::KeywordReturn ||
       Current.Kind == TokenKind::Identifier)
@@ -403,6 +411,14 @@ std::expected<ast::StringLiteral, Diagnostic> Parser::parseString() {
 
 std::expected<ast::Call, Diagnostic> Parser::parseCall() {
   Token Name = advance();
+  if (CallDepth == MaximumCallDepth)
+    return std::unexpected(Diagnostic{
+        .Range = Name.Range,
+        .Message = "there are too many calls inside each other",
+        .Help = "the maximum is " + std::to_string(MaximumCallDepth) +
+                " calls: move some of the calls into a function",
+    });
+  ++CallDepth;
   ast::Call Call = {
       .Callee = {.Range = Name.Range, .Text = Name.Text},
       .Arguments = {},
@@ -420,6 +436,7 @@ std::expected<ast::Call, Diagnostic> Parser::parseCall() {
   if (auto Paren = expect(TokenKind::RightParen, "`,` or `)`", ArgumentHelp);
       !Paren)
     return std::unexpected(Paren.error());
+  --CallDepth;
   return Call;
 }
 
@@ -529,6 +546,9 @@ std::expected<ast::CImport, Diagnostic> Parser::parseCImport() {
         .Help = "write the name the same as between `<` and `>` in C, for "
                 "example `stdio.h`",
     });
+  if (Current.Kind == TokenKind::Comma)
+    return std::unexpected(makeExpectedError(
+        "a new line", "write one `import c` line for each header"));
   if (auto End = expectStatementEnd(); !End)
     return std::unexpected(End.error());
   return ast::CImport{

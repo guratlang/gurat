@@ -1,4 +1,4 @@
-error: unexpected character U+0007
+error: unexpected character U+001F
  --> main.gur:4:12
   |
 4 |     puts("a�b")

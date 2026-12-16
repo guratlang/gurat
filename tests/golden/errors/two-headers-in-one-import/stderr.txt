@@ -1,0 +1,7 @@
+error: expected a new line
+ --> main.gur:1:19
+  |
+1 | import c "stdio.h", "stdlib.h"
+  |                   ^
+  |
+help: write one `import c` line for each header
