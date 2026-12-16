@@ -15,7 +15,6 @@ add_executable(gurat
   diagnostics/Diagnostic.cpp
   driver/CommandLine.cpp
   driver/Driver.cpp
-  driver/StopSignals.cpp
   ir/Ir.cpp
   ir/Lowering.cpp
   ir/Type.cpp
@@ -27,6 +26,12 @@ add_executable(gurat
   syntax/Lexer.cpp
   syntax/Parser.cpp
   target/Target.cpp)
+# gurat can make and run programs only on Linux in this version.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(gurat PRIVATE driver/BuildAndRun.cpp driver/StopSignals.cpp)
+else()
+  target_sources(gurat PRIVATE driver/BuildAndRunUnsupported.cpp)
+endif()
 target_include_directories(gurat PRIVATE
   "${PROJECT_SOURCE_DIR}/src"
   "${CMAKE_CURRENT_BINARY_DIR}/include")

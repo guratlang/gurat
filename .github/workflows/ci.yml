@@ -135,3 +135,41 @@ jobs:
         run: cmake --preset debug
       - name: Run clang-tidy on all C++ files
         run: sh scripts/check-tidy.sh build/debug
+
+  # The next two jobs are optional: the rules for develop and main do not
+  # require them. gurat cannot make programs on these systems yet, so the jobs
+  # run only the golden tests of the group "frontend".
+  windows-msvc:
+    runs-on: windows-2025
+    env:
+      CC: cl
+      CXX: cl
+      CMAKE_PREFIX_PATH: ${{ github.workspace }}\build\llvm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 23
+        run: scripts/install-llvm-windows.ps1 -Folder build/llvm
+      # vcvars64.bat puts the compiler into PATH. vswhere finds it in all
+      # versions of Visual Studio.
+      - name: Release build and front end tests
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --workflow --preset release
+
+  macos-arm64:
+    runs-on: macos-26
+    env:
+      CC: /opt/homebrew/opt/llvm@23/bin/clang
+      CXX: /opt/homebrew/opt/llvm@23/bin/clang++
+      CMAKE_PREFIX_PATH: /opt/homebrew/opt/llvm@23:/opt/homebrew
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install LLVM 23
+        run: brew install llvm@23 lld@23
+      - name: Release build and front end tests
+        run: cmake --workflow --preset release
