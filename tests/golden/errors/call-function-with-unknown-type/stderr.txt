@@ -1,0 +1,7 @@
+error: unknown type `int`
+ --> main.gur:5:15
+  |
+5 | fn seven() -> int {
+  |               ^^^
+  |
+help: this version of Gurat has only the type `i32`

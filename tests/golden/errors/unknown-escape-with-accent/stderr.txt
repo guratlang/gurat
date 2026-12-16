@@ -1,0 +1,7 @@
+error: the escape `\é` is not supported yet
+ --> main.gur:4:11
+  |
+4 |     puts("\é")
+  |           ^^
+  |
+help: the escapes in this version of Gurat are `\n`, `\t`, `\\` and `\"`

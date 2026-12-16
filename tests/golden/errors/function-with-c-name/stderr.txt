@@ -1,0 +1,7 @@
+error: the C header `stdio.h` already has a function `puts`
+ --> main.gur:3:4
+  |
+3 | fn puts() {
+  |    ^^^^
+  |
+help: give your function a different name

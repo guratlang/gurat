@@ -6,10 +6,13 @@
 #include "gurat/ir/Ir.h"
 #include "gurat/ir/Type.h"
 
+#include "llvm/ADT/STLExtras.h"
+#include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Analysis/CGSCCPassManager.h"
 #include "llvm/Analysis/LoopAnalysisManager.h"
 #include "llvm/IR/BasicBlock.h"
+#include "llvm/IR/DerivedTypes.h"
 #include "llvm/IR/Function.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/LLVMContext.h"
@@ -20,6 +23,7 @@
 #include "llvm/MC/TargetRegistry.h"
 #include "llvm/Passes/OptimizationLevel.h"
 #include "llvm/Passes/PassBuilder.h"
+#include "llvm/Support/Casting.h"
 #include "llvm/Support/CodeGen.h"
 #include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/FileSystem.h"
@@ -36,6 +40,8 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <variant>
+#include <vector>
 
 using namespace gurat;
 
@@ -75,32 +81,95 @@ llvm::Type *llvmType(Type T, llvm::LLVMContext &Context) {
     return llvm::Type::getVoidTy(Context);
   case Type::I32:
     return llvm::Type::getInt32Ty(Context);
+  case Type::CStr:
+    return llvm::PointerType::getUnqual(Context);
+  case Type::StringLiteral:
+    break;
   }
-  llvm_unreachable("unknown type");
+  llvm_unreachable("the IR does not have this type");
 }
 
-void generateFunction(const ir::Function &Function, llvm::Module &Result) {
-  llvm::LLVMContext &Context = Result.getContext();
-  auto *Type = llvm::FunctionType::get(llvmType(Function.ReturnType, Context),
-                                       /*isVarArg=*/false);
+llvm::FunctionType *llvmFunctionType(const Signature &Type,
+                                     llvm::LLVMContext &Context) {
+  llvm::SmallVector<llvm::Type *, 4> Parameters;
+  for (gurat::Type Parameter : Type.Parameters)
+    Parameters.push_back(llvmType(Parameter, Context));
+  return llvm::FunctionType::get(llvmType(Type.ReturnType, Context), Parameters,
+                                 Type.IsVariadic);
+}
+
+// Makes the LLVM functions of one program.
+class Generator {
+public:
+  Generator(const ir::Module &GuratProgram, llvm::Module &Module)
+      : Program(&GuratProgram), Result(&Module) {}
+
+  void generate() {
+    // A function can call a function that comes after it, so all functions
+    // must exist before the first body.
+    for (const ir::Function &Function : Program->Functions)
+      Functions.push_back(declareFunction(Function));
+    for (const auto &[Function, Generated] :
+         llvm::zip_equal(Program->Functions, Functions))
+      for (const ir::Block &Block : Function.Blocks)
+        generateBlock(Block,
+                      *llvm::cast<llvm::Function>(Generated.getCallee()));
+  }
+
+private:
+  llvm::FunctionCallee declareFunction(const ir::Function &Function);
+  void generateBlock(const ir::Block &Block, llvm::Function &Generated);
+
+  const ir::Module *Program;
+  llvm::Module *Result;
+  // In the order of Program.Functions.
+  std::vector<llvm::FunctionCallee> Functions;
+};
+
+llvm::FunctionCallee Generator::declareFunction(const ir::Function &Function) {
+  llvm::FunctionType *Type =
+      llvmFunctionType(Function.Type, Result->getContext());
+  // Two C functions can have the same name in the object file. Then LLVM gives
+  // the same function for both.
+  if (Function.Blocks.empty())
+    return Result->getOrInsertFunction(Function.Name, Type);
   // The C start-up code calls only main. All other functions stay local, so
   // that their names cannot replace a function of the C library or the start-up
-  // files.
-  auto Linkage = Function.IsMain ? llvm::GlobalValue::ExternalLinkage
-                                 : llvm::GlobalValue::InternalLinkage;
-  auto *Generated =
-      llvm::Function::Create(Type, Linkage, Function.Name, Result);
+  // files. The '.' keeps their names different from the C names in this module.
+  auto *Generated = llvm::Function::Create(
+      Type,
+      Function.IsMain ? llvm::GlobalValue::ExternalLinkage
+                      : llvm::GlobalValue::InternalLinkage,
+      Function.IsMain ? Function.Name : "gurat." + Function.Name, *Result);
   // Gurat has no exceptions.
   Generated->setDoesNotThrow();
-  for (const ir::Block &Block : Function.Blocks) {
-    llvm::IRBuilder<> Builder(
-        llvm::BasicBlock::Create(Context, /*Name=*/"", Generated));
-    if (const auto &Value = Block.Terminator.Value)
-      Builder.CreateRet(
-          Builder.getInt32(static_cast<std::uint32_t>(Value->Value)));
-    else
-      Builder.CreateRetVoid();
+  return Generated;
+}
+
+void Generator::generateBlock(const ir::Block &Block,
+                              llvm::Function &Generated) {
+  llvm::IRBuilder<> Builder(
+      llvm::BasicBlock::Create(Result->getContext(), /*Name=*/"", &Generated));
+  std::vector<llvm::Value *> CallResults;
+  auto GenerateValue = [&](const ir::Value &Value) -> llvm::Value * {
+    if (const auto *Number = std::get_if<std::int32_t>(&Value.Content))
+      return Builder.getInt32(static_cast<std::uint32_t>(*Number));
+    // LLVM adds the zero byte at the end of the string.
+    if (const auto *Text = std::get_if<std::string>(&Value.Content))
+      return Builder.CreateGlobalString(*Text);
+    return CallResults[std::get<ir::CallResult>(Value.Content).Call];
+  };
+  for (const ir::Call &Call : Block.Calls) {
+    llvm::SmallVector<llvm::Value *, 4> Arguments;
+    for (const ir::Value &Argument : Call.Arguments)
+      Arguments.push_back(GenerateValue(Argument));
+    CallResults.push_back(
+        Builder.CreateCall(Functions[Call.Callee], Arguments));
   }
+  if (const auto &Value = Block.Terminator.Result)
+    Builder.CreateRet(GenerateValue(*Value));
+  else
+    Builder.CreateRetVoid();
 }
 
 std::unique_ptr<llvm::Module> generateModule(const ir::Module &Program,
@@ -111,8 +180,7 @@ std::unique_ptr<llvm::Module> generateModule(const ir::Module &Program,
   Result->setDataLayout(Machine.createDataLayout());
   Result->setPICLevel(llvm::PICLevel::BigPIC);
   Result->setPIELevel(llvm::PIELevel::Large);
-  for (const ir::Function &Function : Program.Functions)
-    generateFunction(Function, *Result);
+  Generator(Program, *Result).generate();
   if (llvm::verifyModule(*Result, &llvm::errs()))
     llvm_unreachable("the LLVM IR is not correct");
   return Result;

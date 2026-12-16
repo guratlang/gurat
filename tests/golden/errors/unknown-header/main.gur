@@ -1,0 +1,5 @@
+import c "stdoi.h"
+
+fn main() {
+    puts("Hello")
+}

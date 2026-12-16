@@ -1,0 +1,7 @@
+error: unknown name `answer`
+ --> main.gur:2:12
+  |
+2 |     return answer
+  |            ^^^^^^
+  |
+help: declare it, or import the C header that declares it

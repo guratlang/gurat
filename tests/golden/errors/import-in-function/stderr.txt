@@ -1,0 +1,7 @@
+error: expected a statement or `}`
+ --> main.gur:2:5
+  |
+2 |     import c "stdio.h"
+  |     ^^^^^^
+  |
+help: write each `import` outside of the functions

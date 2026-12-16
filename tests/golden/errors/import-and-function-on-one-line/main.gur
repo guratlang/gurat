@@ -1,0 +1,4 @@
+import c "stdio.h" fn a() { }
+
+fn main() {
+}

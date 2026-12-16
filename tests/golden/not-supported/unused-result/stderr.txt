@@ -1,0 +1,7 @@
+error: a call that does not use the result of a Gurat function is not supported yet
+ --> main.gur:2:5
+  |
+2 |     seven()
+  |     ^^^^^
+  |
+help: use the result of `seven`, for example `return seven()` in a function with the return type `i32`

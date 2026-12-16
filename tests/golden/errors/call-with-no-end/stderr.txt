@@ -1,0 +1,7 @@
+error: expected `,` or `)`
+ --> main.gur:4:13
+  |
+4 |     puts("a"
+  |             ^
+  |
+help: write a `,` between two arguments, and the `)` on the same line as the last argument

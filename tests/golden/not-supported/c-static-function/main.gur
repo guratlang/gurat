@@ -1,0 +1,5 @@
+import c "static.h"
+
+fn main() {
+    hidden()
+}

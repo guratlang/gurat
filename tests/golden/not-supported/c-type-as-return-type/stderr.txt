@@ -1,0 +1,7 @@
+error: C type `FILE` cannot be imported yet
+ --> main.gur:3:14
+  |
+3 | fn main() -> FILE {
+  |              ^^^^
+  |
+help: this version of Gurat can import only C functions

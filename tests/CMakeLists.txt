@@ -17,6 +17,64 @@ foreach(Code 126 127)
             "${CMAKE_CURRENT_SOURCE_DIR}/run/exit-code-${Code}.gur")
 endforeach()
 
+# The program stops itself with SIGTERM. Then gurat stops with the same signal.
+add_test(NAME run-raise
+  COMMAND "${GURAT_SH}" -c "\"$1\" run \"$2\"; test $? -eq 143" sh
+          $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/raise.gur")
+
+# Stop gurat with a signal while the program runs. The golden runner cannot
+# send signals.
+function(add_stop_signal_test Name Source Signal Receiver Exit)
+  add_test(NAME run-stop-signal-${Name}
+    COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/run/stop-signal.sh"
+            $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/${Source}"
+            ${Signal} ${Receiver} ${Exit}
+            "${CMAKE_CURRENT_BINARY_DIR}/run-stop-signal-${Name}")
+  set_tests_properties(run-stop-signal-${Name} PROPERTIES TIMEOUT 120)
+endfunction()
+
+# The exit code of a program that a signal stops is 128 + the signal number.
+add_stop_signal_test(hup stop-signal.gur HUP all 129)
+add_stop_signal_test(int stop-signal.gur INT all 130)
+add_stop_signal_test(quit stop-signal.gur QUIT all 131)
+add_stop_signal_test(term stop-signal.gur TERM all 143)
+add_stop_signal_test(int-only-gurat stop-signal.gur INT gurat 130)
+add_stop_signal_test(term-only-gurat stop-signal.gur TERM gurat 143)
+# A program can also continue after a signal. Then it gives the exit code.
+add_stop_signal_test(handled stop-signal-handled.gur INT all 7)
+add_stop_signal_test(then-abort stop-signal-then-abort.gur INT all 1)
+set_tests_properties(run-stop-signal-then-abort PROPERTIES
+  ENVIRONMENT "EXPECTED_ERROR=error: the program stopped: Aborted")
+add_stop_signal_test(ignored stop-signal-ignored.gur HUP all 7)
+set_tests_properties(run-stop-signal-ignored PROPERTIES
+  ENVIRONMENT "IGNORED_SIGNAL=HUP")
+
+# Write to a closed pipe.
+function(add_closed_pipe_test Name Source Output)
+  add_test(NAME run-closed-pipe-${Name}
+    COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/run/closed-pipe.sh"
+            $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/${Source}"
+            ${Output} "${CMAKE_CURRENT_BINARY_DIR}/run-closed-pipe-${Name}")
+  set_tests_properties(run-closed-pipe-${Name} PROPERTIES TIMEOUT 120)
+endfunction()
+
+# The program writes to the pipe.
+add_closed_pipe_test(program hello.gur stdout)
+# The program stops with a signal, so gurat writes an error to the pipe.
+add_closed_pipe_test(gurat abort.gur all)
+
+# Call a C function that is not in the C library. The errors of LLD have the
+# name of the temporary folder, so the golden runner cannot compare them.
+add_test(NAME run-unknown-symbol
+  COMMAND "${GURAT_SH}" -c
+          "\"$1\" run unknown-symbol.gur 2>&1; echo \"exit code $?\"" sh
+          $<TARGET_FILE:gurat>
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/run")
+set_tests_properties(run-unknown-symbol PROPERTIES
+  ENVIRONMENT "C_INCLUDE_PATH=."
+  PASS_REGULAR_EXPRESSION
+  "undefined symbol: not_in_the_c_library.*help: this version of Gurat can call only the functions of the C library.*exit code 2")
+
 # Tests of the runner itself. They use the shell as the program under test,
 # so that each test can make the output that it needs with a small script.
 # Each test runs the runner on a folder of example tests and checks the exit

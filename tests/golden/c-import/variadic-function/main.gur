@@ -1,0 +1,6 @@
+import c "stdio.h"
+
+fn main() {
+    printf("plain\n")
+    printf("%s is %d of %d\n", "this", 1, 2)
+}

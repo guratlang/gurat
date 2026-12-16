@@ -1,0 +1,1 @@
+static int hidden(void);

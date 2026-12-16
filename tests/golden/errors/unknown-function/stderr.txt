@@ -1,0 +1,7 @@
+error: unknown name `zzz`
+ --> main.gur:2:5
+  |
+2 |     zzz()
+  |     ^^^
+  |
+help: declare it, or import the C header that declares it

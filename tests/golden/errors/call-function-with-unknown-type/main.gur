@@ -1,0 +1,7 @@
+fn main() -> i32 {
+    return seven()
+}
+
+fn seven() -> int {
+    return 7
+}

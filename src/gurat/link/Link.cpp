@@ -17,6 +17,7 @@
 #include "llvm/ADT/Twine.h"
 #include "llvm/Support/CrashRecoveryContext.h"
 #include "llvm/Support/Path.h"
+#include "llvm/Support/Signals.h"
 // The default argument of the Clang driver needs the full type.
 #include "llvm/Support/VirtualFileSystem.h" // IWYU pragma: keep
 #include "llvm/Support/raw_ostream.h"
@@ -63,8 +64,10 @@ gurat::linkProgram(llvm::StringRef ObjectPath, llvm::StringRef ProgramPath) {
 
   SetupError LinkError = {
       .Message = "cannot link '" + ProgramPath.str() + "'",
-      .Help = "if a C library file is missing, install the C development "
-              "files (Arch Linux: base-devel, Ubuntu: build-essential)",
+      .Help = "this version of Gurat can call only the functions of the C "
+              "library; if a file of the C library is missing, install the C "
+              "development files (Arch Linux: base-devel, Ubuntu: "
+              "build-essential)",
   };
   if (!Compilation || Compilation->containsError() ||
       Compilation->getJobs().size() != 1)
@@ -81,6 +84,8 @@ gurat::linkProgram(llvm::StringRef ObjectPath, llvm::StringRef ProgramPath) {
   lld::Result Result = lld::lldMain(Arguments, llvm::outs(), llvm::errs(),
                                     {{.f = lld::Gnu, .d = &lld::elf::link}});
   llvm::CrashRecoveryContext::Disable();
+  // LLD adds signal handlers that remove an incomplete output file.
+  llvm::sys::unregisterHandlers();
   if (!Result.canRunAgain)
     return std::unexpected(SetupError{
         .Message = "the linker stopped before '" + ProgramPath.str() +

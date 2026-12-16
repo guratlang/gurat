@@ -1,0 +1,13 @@
+import c "names.h"
+
+fn main() {
+    counter()
+    point_t()
+    point()
+    number()
+    color()
+    red()
+    inner_red()
+    SQUARE(2)
+    both(1)
+}

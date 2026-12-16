@@ -14,12 +14,15 @@ Source files use the extension `.gur`.
 > programs. The language, the command line and the file formats can change at any
 > time. Do not use Gurat in a real project.
 
-Today, a program can only return an exit code, and it runs only on Linux
-x86-64:
+Today, a program can only call functions and return an exit code, and it runs
+only on Linux x86-64:
 
 ```text
+import c "stdio.h"
+
 fn main() -> i32 {
-    return 7
+    puts("Hello from Gurat")
+    return 0
 }
 ```
 
@@ -27,14 +30,18 @@ fn main() -> i32 {
 its exit code. `gurat build` makes an executable file:
 
 ```console
-$ gurat run seven.gur
-$ echo $?
-7
-$ gurat build seven.gur -o seven
-$ ./seven
-$ echo $?
-7
+$ gurat run hello.gur
+Hello from Gurat
+$ gurat build hello.gur -o hello
+$ ./hello
+Hello from Gurat
 ```
+
+`import c "<header>"` reads a C header with Clang, and then the program can
+call the C functions in it. This version can call only C functions with the
+types `int` (`i32` in Gurat), `char *` and `const char *` (`cstr` in Gurat).
+A string literal goes to a C function with no copy. The compiler searches the
+same folders for the header as `clang` does for `#include <...>`.
 
 A `main` with no return type exits with 0. A new line ends a statement.
 
@@ -49,7 +56,7 @@ error: `let` is not supported yet
 2 |     let answer = 42
   |     ^^^
   |
-help: this is a limit of this version of Gurat: a function can only return a whole number
+help: this is a limit of this version of Gurat: a function can only call functions and return a whole number
 ```
 
 ## Build from source

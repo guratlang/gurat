@@ -1,0 +1,14 @@
+import c "stdio.h"
+
+fn main() -> i32 {
+    greet()
+    return seven()
+}
+
+fn greet() {
+    puts("Hello")
+}
+
+fn seven() -> i32 {
+    return 7
+}

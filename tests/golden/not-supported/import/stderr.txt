@@ -1,7 +1,0 @@
-error: `import` is not supported yet
- --> main.gur:1:1
-  |
-1 | import c "stdio.h"
-  | ^^^^^^
-  |
-help: this is a limit of this version of Gurat: a function can only return a whole number

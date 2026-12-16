@@ -1,0 +1,4 @@
+import c "broken.h"
+
+fn main() {
+}

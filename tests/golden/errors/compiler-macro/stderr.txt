@@ -1,0 +1,7 @@
+error: unknown name `linux`
+ --> main.gur:4:12
+  |
+4 |     return linux
+  |            ^^^^^
+  |
+help: declare it, or import the C header that declares it

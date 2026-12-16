@@ -1,0 +1,7 @@
+error: unknown name `LIMIT`
+ --> main.gur:4:12
+  |
+4 |     return LIMIT
+  |            ^^^^^
+  |
+help: declare it, or import the C header that declares it

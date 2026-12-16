@@ -1,0 +1,7 @@
+error: C macro `EOF` cannot be imported yet
+ --> main.gur:4:12
+  |
+4 |     return EOF
+  |            ^^^
+  |
+help: this version of Gurat can import only C functions

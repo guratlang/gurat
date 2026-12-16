@@ -1,0 +1,5 @@
+import c "signal.h"
+
+fn main() {
+    raise(15)
+}

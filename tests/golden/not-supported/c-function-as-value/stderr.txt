@@ -1,0 +1,7 @@
+error: a function as a value is not supported yet
+ --> main.gur:4:12
+  |
+4 |     return puts
+  |            ^^^^
+  |
+help: to call the function, write `puts(...)` with its arguments in the `(` and `)`

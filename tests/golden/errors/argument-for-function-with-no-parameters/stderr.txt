@@ -1,0 +1,7 @@
+error: `greet` needs 0 arguments, but this call has 1
+ --> main.gur:2:5
+  |
+2 |     greet(1)
+  |     ^^^^^
+  |
+help: the call must match the function `greet()`

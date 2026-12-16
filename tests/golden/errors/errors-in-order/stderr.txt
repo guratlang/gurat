@@ -1,0 +1,15 @@
+error: unknown name `first`
+ --> main.gur:2:5
+  |
+2 |     first()
+  |     ^^^^^
+  |
+help: declare it, or import the C header that declares it
+
+error: unknown type `third`
+ --> main.gur:5:16
+  |
+5 | fn second() -> third {
+  |                ^^^^^
+  |
+help: this version of Gurat has only the type `i32`

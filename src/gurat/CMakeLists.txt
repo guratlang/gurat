@@ -10,12 +10,15 @@ configure_file(Version.h.in
 
 add_executable(gurat
   Main.cpp
+  cimport/CImport.cpp
   codegen/CodeGen.cpp
   diagnostics/Diagnostic.cpp
   driver/CommandLine.cpp
   driver/Driver.cpp
+  driver/StopSignals.cpp
   ir/Ir.cpp
   ir/Lowering.cpp
+  ir/Type.cpp
   link/Link.cpp
   sema/Sema.cpp
   support/Utf8.cpp

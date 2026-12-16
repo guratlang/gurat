@@ -4,4 +4,4 @@ error: expected a statement or `}`
 2 |     7
   |     ^
   |
-help: a function can have only `return` statements in this version of Gurat
+help: a function can have only calls and `return` statements in this version of Gurat

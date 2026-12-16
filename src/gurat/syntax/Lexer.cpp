@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 
 using namespace gurat;
 
@@ -24,12 +25,26 @@ bool isSourceCharacter(char C) {
   return llvm::isPrint(C) || llvm::StringRef("\t\r\n").contains(C);
 }
 
+// The length of the string at the start of a line, with its quotes, or no value
+// when the string has no end.
+std::optional<std::size_t> findStringLength(llvm::StringRef Line) {
+  for (std::size_t I = 1; I < Line.size(); ++I) {
+    if (Line[I] == '"')
+      return I + 1;
+    // The character after a '\\' does not end the string.
+    if (Line[I] == '\\')
+      ++I;
+  }
+  return std::nullopt;
+}
+
 // A newline after one of these tokens ends the statement. After all other
 // tokens the statement continues on the next line.
 bool canEndStatement(TokenKind Kind) {
   switch (Kind) {
   case TokenKind::Identifier:
   case TokenKind::IntegerLiteral:
+  case TokenKind::StringLiteral:
   case TokenKind::KeywordReturn:
   case TokenKind::RightParen:
   case TokenKind::RightBrace:
@@ -73,6 +88,7 @@ Token Lexer::next() {
     }
     TokenKind Kind = llvm::StringSwitch<TokenKind>(Word)
                          .Case("fn", TokenKind::KeywordFn)
+                         .Case("import", TokenKind::KeywordImport)
                          .Case("return", TokenKind::KeywordReturn)
                          .Default(TokenKind::Identifier);
     return make(Kind, Word.size());
@@ -86,6 +102,12 @@ Token Lexer::next() {
       return make(TokenKind::Comment, Line.size());
     return make(TokenKind::Comment, End + 2);
   }
+  if (Rest.front() == '"') {
+    llvm::StringRef Line = Rest.split('\n').first.rtrim('\r');
+    if (auto Length = findStringLength(Line))
+      return make(TokenKind::StringLiteral, *Length);
+    return make(TokenKind::StringWithNoEnd, Line.size());
+  }
   switch (Rest.front()) {
   case '\n':
     return make(TokenKind::StatementEnd, 1);
@@ -97,6 +119,8 @@ Token Lexer::next() {
     return make(TokenKind::LeftBrace, 1);
   case '}':
     return make(TokenKind::RightBrace, 1);
+  case ',':
+    return make(TokenKind::Comma, 1);
   default:
     return make(TokenKind::Unknown, decodeCodePoint(Rest).Length);
   }

@@ -1,0 +1,7 @@
+error: `puts` needs 1 argument, but this call has 2
+ --> main.gur:4:5
+  |
+4 |     puts("a", "b")
+  |     ^^^^
+  |
+help: the call must match the function `puts(cstr) -> i32`

@@ -1,0 +1,6 @@
+fn main() {
+    greet(1)
+}
+
+fn greet() {
+}

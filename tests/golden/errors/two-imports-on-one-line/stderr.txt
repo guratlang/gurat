@@ -1,0 +1,7 @@
+error: expected a new line
+ --> main.gur:1:20
+  |
+1 | import c "stdio.h" import c "stdlib.h"
+  |                    ^^^^^^
+  |
+help: start each import, each statement and each function on a new line

@@ -1,0 +1,7 @@
+error: C function `fopen` cannot be imported yet
+ --> main.gur:4:5
+  |
+4 |     fopen("a.txt", "r")
+  |     ^^^^^
+  |
+help: it uses the type `FILE *`: this version of Gurat can import only functions with the C types `int`, `char *` and `const char *`

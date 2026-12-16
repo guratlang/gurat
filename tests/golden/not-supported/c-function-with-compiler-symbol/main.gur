@@ -1,0 +1,5 @@
+import c "trap.h"
+
+fn main() {
+    trap("a")
+}

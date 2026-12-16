@@ -1,0 +1,7 @@
+error: Clang cannot read the C header `broken.h`: ./broken.h:2:1: unknown type name 'number'
+ --> main.gur:1:10
+  |
+1 | import c "broken.h"
+  |          ^^^^^^^^^^
+  |
+help: make sure that a C program with only `#include <broken.h>` compiles

@@ -7,6 +7,7 @@
 #include "gurat/diagnostics/Diagnostic.h"
 #include "gurat/diagnostics/SetupError.h"
 #include "gurat/driver/CommandLine.h"
+#include "gurat/driver/StopSignals.h"
 #include "gurat/ir/Ir.h"
 #include "gurat/ir/Lowering.h"
 #include "gurat/link/Link.h"
@@ -149,11 +150,17 @@ std::expected<ir::Module, int> compileToIr(const CommandLine &Command,
 // Write the program to ProgramPath. The object file goes into Folder.
 std::expected<void, SetupError> makeProgram(const ir::Module &Program,
                                             const TemporaryFolder &Folder,
-                                            llvm::StringRef ProgramPath) {
+                                            llvm::StringRef ProgramPath,
+                                            StopSignals &Signals) {
   std::string ObjectPath = Folder.file("program.o");
   if (auto Written = writeObjectFile(Program, ObjectPath); !Written)
     return Written;
-  return linkProgram(ObjectPath, ProgramPath);
+  // LLD has a signal handler that removes its output file. Then LLD cannot
+  // complete its work and writes an error that has no meaning for the user.
+  Signals.block();
+  auto Linked = linkProgram(ObjectPath, ProgramPath);
+  Signals.unblock();
+  return Linked;
 }
 
 // A device such as /dev/null, or a pipe.
@@ -188,7 +195,8 @@ prepareOutputPath(llvm::StringRef OutputPath) {
 
 std::expected<void, SetupError> buildProgram(const ir::Module &Program,
                                              const CommandLine &Command,
-                                             const TemporaryFolder &Folder) {
+                                             const TemporaryFolder &Folder,
+                                             StopSignals &Signals) {
   std::string OutputPath = Command.OutputPath;
   if (OutputPath.empty())
     OutputPath = path::stem(Command.InputPath).str();
@@ -203,11 +211,11 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
         .Help = "",
     });
   if (!isDevice(OutputPath))
-    return makeProgram(Program, Folder, OutputPath);
+    return makeProgram(Program, Folder, OutputPath, Signals);
   // LLD stops gurat when it cannot write to a device, so LLD writes a file and
   // gurat copies it.
   std::string ProgramPath = Folder.file("program");
-  if (auto Made = makeProgram(Program, Folder, ProgramPath); !Made)
+  if (auto Made = makeProgram(Program, Folder, ProgramPath, Signals); !Made)
     return Made;
   if (std::error_code EC = fs::copy_file(ProgramPath, OutputPath))
     return std::unexpected(SetupError{
@@ -217,13 +225,17 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
   return {};
 }
 
-// Build the program in Folder, run it and return its exit code.
+// Build the program in Folder, run it and return its exit code. The exit code
+// has no meaning when Signals then has a signal.
 std::expected<int, SetupError> runProgram(const ir::Module &Program,
                                           const CommandLine &Command,
-                                          const TemporaryFolder &Folder) {
+                                          const TemporaryFolder &Folder,
+                                          StopSignals &Signals) {
   std::string ProgramPath = Folder.file(path::stem(Command.InputPath));
-  if (auto Made = makeProgram(Program, Folder, ProgramPath); !Made)
+  if (auto Made = makeProgram(Program, Folder, ProgramPath, Signals); !Made)
     return std::unexpected(Made.error());
+  if (Signals.hasSignal())
+    return ExitInputError;
   std::string Message;
   bool CannotStart = false;
   // ExecuteAndWait cannot tell the exit codes 126 and 127 of the program from
@@ -237,6 +249,7 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
         .Help = "make sure that programs can run in the folder in "
                 "TMPDIR",
     });
+  Signals.startForwarding(Process.Pid);
   int Status = 0;
   if (llvm::sys::RetryAfterSignal(/*Fail=*/-1, ::waitpid, Process.Pid, &Status,
                                   /*options=*/0) == -1)
@@ -245,15 +258,21 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
                    std::error_code(errno, std::generic_category()).message(),
         .Help = "",
     });
+  Signals.stopForwarding();
   // NOLINTBEGIN(misc-include-cleaner): glibc also has the status macros in
   // <stdlib.h>, and the check finds only that header.
   // A signal stopped the program, so there is no exit code.
   if (WIFSIGNALED(Status)) {
+    // For example, the user stopped the program, or closed the pipe that gets
+    // its output. This is not an error.
+    if (Signals.stopWith(WTERMSIG(Status)))
+      return ExitInputError;
     // NOLINTNEXTLINE(concurrency-mt-unsafe): gurat has only one thread here
     const char *Reason = ::strsignal(WTERMSIG(Status));
     llvm::errs() << "error: the program stopped: " << Reason << "\n";
     return ExitInputError;
   }
+  Signals.forget();
   return WEXITSTATUS(Status);
   // NOLINTEND(misc-include-cleaner)
 }
@@ -292,14 +311,17 @@ int buildOrRun(const CommandLine &Command) {
     break;
   }
 
+  // The destructors run in the opposite order: first gurat removes the folder,
+  // and then it can stop from a signal.
+  StopSignals Signals;
   auto Folder = TemporaryFolder::create();
   if (!Folder)
     return fail(Folder.error());
   if (Command.Kind == Action::Run) {
-    auto ExitCode = runProgram(*Program, Command, *Folder);
+    auto ExitCode = runProgram(*Program, Command, *Folder, Signals);
     return ExitCode ? *ExitCode : fail(ExitCode.error());
   }
-  if (auto Built = buildProgram(*Program, Command, *Folder); !Built)
+  if (auto Built = buildProgram(*Program, Command, *Folder, Signals); !Built)
     return fail(Built.error());
   return ExitSuccess;
 }

@@ -1,0 +1,7 @@
+error: this call gives no value
+ --> main.gur:4:10
+  |
+4 |     puts(perror("a"))
+  |          ^^^^^^^^^^^
+  |
+help: write the call of `perror` as a statement on its own line

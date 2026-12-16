@@ -1,0 +1,6 @@
+import c "names.h"
+
+fn main() {
+    puts("one")
+    print_line("two")
+}

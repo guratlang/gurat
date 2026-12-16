@@ -1,0 +1,7 @@
+error: `printf` needs 1 or more arguments, but this call has 0
+ --> main.gur:4:5
+  |
+4 |     printf()
+  |     ^^^^^^
+  |
+help: the call must match the function `printf(cstr, ...) -> i32`

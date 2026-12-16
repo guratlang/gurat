@@ -1,0 +1,7 @@
+error: C function `trap` cannot be imported yet
+ --> main.gur:4:5
+  |
+4 |     trap("a")
+  |     ^^^^
+  |
+help: its name in the object file is `llvm.trap`, and LLVM uses such names for its own functions
