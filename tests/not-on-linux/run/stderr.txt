@@ -1,0 +1,2 @@
+error: this version of Gurat can make programs only on Linux
+help: use Linux x86-64 to build and run this program; on this system, gurat can only find the errors in a source file

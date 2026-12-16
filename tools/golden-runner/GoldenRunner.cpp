@@ -35,10 +35,14 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
+#include <stdlib.h> // For _environ.
+#else
 // The environment of the runner (POSIX). POSIX gives this name, and only
 // some C libraries declare it in their headers, so the runner declares it.
 // NOLINTNEXTLINE(readability-identifier-naming,readability-redundant-declaration)
 extern "C" char **environ;
+#endif
 
 namespace {
 
@@ -255,8 +259,13 @@ std::expected<void, std::string> copyFolder(llvm::StringRef From,
 // the changes of the test.
 std::vector<std::string>
 makeEnvironment(llvm::ArrayRef<std::string> EnvChanges) {
+#ifdef _WIN32
+  char **FirstVar = _environ;
+#else
+  char **FirstVar = environ;
+#endif
   std::vector<std::string> Env;
-  for (char **Var = environ; *Var != nullptr; ++Var)
+  for (char **Var = FirstVar; *Var != nullptr; ++Var)
     Env.emplace_back(*Var);
   for (llvm::StringRef Change : EnvChanges) {
     auto [Name, Value] = Change.split('=');

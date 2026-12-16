@@ -1,5 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+# In this version, gurat makes programs only on Linux. On other systems, run
+# only the golden tests that import no C header and link no program.
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_test(NAME golden-frontend
+    COMMAND golden-runner --gurat $<TARGET_FILE:gurat>
+            "${CMAKE_CURRENT_SOURCE_DIR}/golden/frontend")
+  # The errors of gurat when it cannot make a program on this system.
+  add_test(NAME golden-not-on-linux
+    COMMAND golden-runner --gurat $<TARGET_FILE:gurat>
+            "${CMAKE_CURRENT_SOURCE_DIR}/not-on-linux")
+  return()
+endif()
+
 # All golden tests for the native target.
 add_test(NAME golden-native
   COMMAND golden-runner --target native --gurat $<TARGET_FILE:gurat>

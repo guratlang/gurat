@@ -64,8 +64,9 @@ if(LLVM_LINK_LLVM_DYLIB)
   set(GURAT_LLVM_COMPILER_LIBS LLVM)
 else()
   llvm_map_components_to_libnames(GURAT_LLVM_SUPPORT_LIBS support)
+  # ARM is the name of a target, and LLVM finds it only in upper case.
   llvm_map_components_to_libnames(GURAT_LLVM_COMPILER_LIBS
-    analysis arm core mc native passes support target targetparser)
+    analysis ARM core mc native passes support target targetparser)
 endif()
 # Clang has the same choice.
 if(CLANG_LINK_CLANG_DYLIB)

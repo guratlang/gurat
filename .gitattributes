@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#
+# Git for Windows changes the line ends of text files by default. The tests
+# need the same bytes on all systems, because some test files have CRLF on
+# purpose.
+* -text
