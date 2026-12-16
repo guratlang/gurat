@@ -161,10 +161,12 @@ jobs:
         run: vcpkg install zlib:x64-windows-static
       # vcvars64.bat puts the compiler into PATH. vswhere finds it in all
       # versions of Visual Studio.
+      # CMake does not know the file name of the static library of zlib 1.4.
       - name: Release build and front end tests
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --preset release -DZLIB_LIBRARY=C:/vcpkg/installed/x64-windows-static/lib/libzs.lib || exit /b 1
           cmake --workflow --preset release
 
   macos-arm64:
