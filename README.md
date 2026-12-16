@@ -219,7 +219,7 @@ The keys in `test.txt` are:
 | `skip`        | A reason. The runner does not run the test and shows the reason. |
 
 The tests in `tests/golden/frontend/` import no C header and link no program.
-They are the only golden tests that also run on Windows and macOS.
+Of the tests in `tests/golden/`, only these also run on Windows and macOS.
 
 For example:
 

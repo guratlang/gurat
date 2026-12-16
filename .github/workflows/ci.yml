@@ -149,24 +149,19 @@ jobs:
     env:
       CC: cl
       CXX: cl
-      CMAKE_PREFIX_PATH: ${{ github.workspace }}\build\llvm;C:\vcpkg\installed\x64-windows-static
+      CMAKE_PREFIX_PATH: ${{ github.workspace }}\build\llvm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install LLVM 23
         run: scripts/install-llvm-windows.ps1 -Folder build/llvm
-      # LLVM and LLD use zlib, but the LLVM archive does not contain it.
-      - name: Install zlib
-        run: vcpkg install zlib:x64-windows-static
       # vcvars64.bat puts the compiler into PATH. vswhere finds it in all
       # versions of Visual Studio.
-      # CMake does not know the file name of the static library of zlib 1.4.
       - name: Release build and front end tests
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          cmake --preset release -DZLIB_LIBRARY=C:/vcpkg/installed/x64-windows-static/lib/libzs.lib || exit /b 1
           cmake --workflow --preset release
 
   macos-arm64:
