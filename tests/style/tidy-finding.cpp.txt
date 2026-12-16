@@ -1,0 +1,6 @@
+// A source file with one clang-tidy finding: 0 is used as a null pointer.
+
+int main() {
+  int *Value = 0;
+  return Value == nullptr ? 0 : 1;
+}
