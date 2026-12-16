@@ -142,6 +142,9 @@ help: did you mean `puts` (from "stdio.h")?
 - Error codes have the form `E` and four digits. A code never changes its meaning and is never used again for a different error. The meaning of a code is a public interface; the message text is not (R8.1).
 - The compiler has one error code list (a hot file, see "Hot files" in the Project choices of the proposal). Each entry has the code, a short title and an explanation text. M1 adds E0001. `gurat explain` (later) reads this list.
 - Syntax errors and "not supported yet" errors in M1 have the same layout (location, source line, mark, `help:` line), but no code yet. The M2 spec gives them codes.
+- An error about the full file, for example a missing `main`, shows only the file name after `-->`. It has no source line and no mark, because no line is wrong.
+- The source line shows a tab as four spaces. `U+FFFD` replaces each character that a terminal cannot print and each byte that is not UTF-8.
+- An empty line separates two errors.
 - No colour in M1. `--diagnostics=json` is not in M1.
 - After the first error in a file, M1 continues the semantic analysis and shows all unknown names. It stops at the first syntax error.
 

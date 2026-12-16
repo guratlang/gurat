@@ -164,9 +164,14 @@ Diagnostic Parser::makeStatementError(const ast::Function &Function) const {
     return makeNotSupportedError(Current.Range, "`" + Current.Text + "` is");
   if (isOneOf(Current, "#"))
     return makeNotSupportedError(Current.Range, "directives are");
-  if (Current.Kind == TokenKind::Identifier &&
-      Lexer(Lex).next().Kind == TokenKind::LeftParen)
-    return makeNotSupportedError(Current.Range, "function calls are");
+  if (Current.Kind == TokenKind::Identifier) {
+    Token Next = Lexer(Lex).next();
+    if (Next.Kind == TokenKind::LeftParen)
+      return makeNotSupportedError(Current.Range, "function calls are");
+    // For example `a = 1`, `a.b = 1` and `a[0] = 1`.
+    if (isPlannedOperator(Next) || isOneOf(Next, ".["))
+      return makeNotSupportedError(Current.Range, "this kind of statement is");
+  }
   if (Current.Kind == TokenKind::KeywordFn)
     return makeExpectedError(What, makeMissingBraceHelp(Function));
   if (Current.Kind == TokenKind::IntegerLiteral)

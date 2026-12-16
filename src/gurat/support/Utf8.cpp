@@ -4,16 +4,15 @@
 
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/ConvertUTF.h"
+#include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/Unicode.h"
 
-#include <cassert>
 #include <cstddef>
 #include <string>
 
 using namespace gurat;
 
 CodePoint gurat::decodeCodePoint(llvm::StringRef Text) {
-  assert(!Text.empty() && "there is no first character");
   const llvm::UTF8 *Begin = Text.bytes_begin();
   const llvm::UTF8 *Next = Begin;
   llvm::UTF32 Value = 0;
@@ -41,6 +40,7 @@ std::string gurat::makePrintable(llvm::StringRef Line) {
 
 std::size_t gurat::countColumns(llvm::StringRef PrintableText) {
   int Columns = llvm::sys::unicode::columnWidthUTF8(PrintableText);
-  assert(Columns >= 0 && "the text is not from makePrintable");
+  if (Columns < 0)
+    llvm_unreachable("the text is not from makePrintable");
   return static_cast<std::size_t>(Columns);
 }
