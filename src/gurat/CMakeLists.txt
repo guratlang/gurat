@@ -15,6 +15,7 @@ add_executable(gurat
   diagnostics/Diagnostic.cpp
   driver/CommandLine.cpp
   driver/Driver.cpp
+  driver/StopSignals.cpp
   ir/Ir.cpp
   ir/Lowering.cpp
   link/Link.cpp

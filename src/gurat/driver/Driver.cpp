@@ -7,6 +7,7 @@
 #include "gurat/diagnostics/Diagnostic.h"
 #include "gurat/diagnostics/SetupError.h"
 #include "gurat/driver/CommandLine.h"
+#include "gurat/driver/StopSignals.h"
 #include "gurat/ir/Ir.h"
 #include "gurat/ir/Lowering.h"
 #include "gurat/link/Link.h"
@@ -217,13 +218,17 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
   return {};
 }
 
-// Build the program in Folder, run it and return its exit code.
+// Build the program in Folder, run it and return its exit code. The exit code
+// has no meaning when Signals then has a signal.
 std::expected<int, SetupError> runProgram(const ir::Module &Program,
                                           const CommandLine &Command,
-                                          const TemporaryFolder &Folder) {
+                                          const TemporaryFolder &Folder,
+                                          StopSignals &Signals) {
   std::string ProgramPath = Folder.file(path::stem(Command.InputPath));
   if (auto Made = makeProgram(Program, Folder, ProgramPath); !Made)
     return std::unexpected(Made.error());
+  if (Signals.received() != 0)
+    return ExitInputError;
   std::string Message;
   bool CannotStart = false;
   // ExecuteAndWait cannot tell the exit codes 126 and 127 of the program from
@@ -237,6 +242,7 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
         .Help = "make sure that programs can run in the folder in "
                 "TMPDIR",
     });
+  Signals.startForwarding(Process.Pid);
   int Status = 0;
   if (llvm::sys::RetryAfterSignal(/*Fail=*/-1, ::waitpid, Process.Pid, &Status,
                                   /*options=*/0) == -1)
@@ -245,15 +251,21 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
                    std::error_code(errno, std::generic_category()).message(),
         .Help = "",
     });
+  Signals.stopForwarding();
   // NOLINTBEGIN(misc-include-cleaner): glibc also has the status macros in
   // <stdlib.h>, and the check finds only that header.
   // A signal stopped the program, so there is no exit code.
   if (WIFSIGNALED(Status)) {
+    // The user stopped the program, so this is not an error.
+    if (WTERMSIG(Status) == Signals.received())
+      return ExitInputError;
+    Signals.forget();
     // NOLINTNEXTLINE(concurrency-mt-unsafe): gurat has only one thread here
     const char *Reason = ::strsignal(WTERMSIG(Status));
     llvm::errs() << "error: the program stopped: " << Reason << "\n";
     return ExitInputError;
   }
+  Signals.forget();
   return WEXITSTATUS(Status);
   // NOLINTEND(misc-include-cleaner)
 }
@@ -292,11 +304,14 @@ int buildOrRun(const CommandLine &Command) {
     break;
   }
 
+  // The destructors run in the opposite order: first gurat removes the folder,
+  // and then it can stop from a signal.
+  StopSignals Signals;
   auto Folder = TemporaryFolder::create();
   if (!Folder)
     return fail(Folder.error());
   if (Command.Kind == Action::Run) {
-    auto ExitCode = runProgram(*Program, Command, *Folder);
+    auto ExitCode = runProgram(*Program, Command, *Folder, Signals);
     return ExitCode ? *ExitCode : fail(ExitCode.error());
   }
   if (auto Built = buildProgram(*Program, Command, *Folder); !Built)

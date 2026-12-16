@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+#include "gurat/driver/StopSignals.h"
+
+#include "llvm/ADT/STLExtras.h"
+
+// NOLINTNEXTLINE(modernize-deprecated-headers): see StopSignals.h
+#include <signal.h>
+#include <sys/types.h>
+
+using namespace gurat;
+
+namespace {
+
+// A signal handler can only use variables of this type.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables): see above
+volatile sig_atomic_t ReceivedSignal = 0;
+volatile sig_atomic_t ForwardProcess = 0;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
+
+void holdBack(int Signal, siginfo_t *Info, void * /*Context*/) {
+  ReceivedSignal = Signal;
+  // The terminal sends its signals from the kernel, and the program gets them
+  // too. A signal from a process has a code of 0 or less.
+  if (ForwardProcess != 0 && Info->si_code <= 0)
+    ::kill(ForwardProcess, Signal);
+}
+
+} // namespace
+
+StopSignals::StopSignals() {
+  ReceivedSignal = 0;
+  for (auto [Signal, OldAction] : llvm::zip_equal(Signals, OldActions)) {
+    ::sigaction(Signal, nullptr, &OldAction);
+    // For example, nohup ignores SIGHUP. Then gurat also ignores it.
+    if (OldAction.sa_handler == SIG_IGN)
+      continue;
+    // A program that gurat starts does not get a handler, but it would get a
+    // signal that gurat ignores.
+    struct sigaction Action = {};
+    Action.sa_sigaction = holdBack;
+    Action.sa_flags = SA_SIGINFO | SA_RESTART;
+    ::sigaction(Signal, &Action, nullptr);
+  }
+}
+
+StopSignals::~StopSignals() {
+  for (const auto &[Signal, OldAction] : llvm::zip_equal(Signals, OldActions))
+    ::sigaction(Signal, &OldAction, nullptr);
+  if (ReceivedSignal != 0)
+    ::raise(ReceivedSignal);
+}
+
+int StopSignals::received() const { return ReceivedSignal; }
+
+void StopSignals::forget() { ReceivedSignal = 0; }
+
+void StopSignals::startForwarding(pid_t Process) {
+  ForwardProcess = Process;
+  // The signal can come after the start of the program and before this call.
+  if (ReceivedSignal != 0)
+    ::kill(Process, ReceivedSignal);
+}
+
+void StopSignals::stopForwarding() { ForwardProcess = 0; }
