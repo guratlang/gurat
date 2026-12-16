@@ -146,6 +146,13 @@ The presets are:
 To run only one step, use `cmake --preset <name>`,
 `cmake --build --preset <name>` or `ctest --preset <name>`.
 
+### Windows and macOS
+
+`gurat` cannot make programs on Windows and macOS yet. It builds there, but it
+can only find the errors in a source file. Two CI jobs build it with MSVC on
+Windows x86-64 and with Clang 23 on macOS arm64, so that problems are visible
+early. The steps are in [`ci.yml`](.github/workflows/ci.yml).
+
 ### Cortex-M in QEMU
 
 Gurat is also for Cortex-M microcontrollers. The target `mps2-an386` is a
@@ -211,6 +218,9 @@ The keys in `test.txt` are:
 | `expect-file` | A file that `gurat` must make, relative to the work folder. The file must not be in the test folder. Can occur more than one time. |
 | `skip`        | A reason. The runner does not run the test and shows the reason. |
 
+The tests in `tests/golden/frontend/` import no C header and link no program.
+They are the only golden tests that also run on Windows and macOS.
+
 For example:
 
 ```text
@@ -229,13 +239,13 @@ temporary folder path. When a test fails, the runner shows a unified diff.
 
 ```sh
 build/debug/tools/golden-runner/golden-runner \
-  --gurat build/debug/src/gurat/gurat tests/golden --filter cli/version
+  --gurat build/debug/src/gurat/gurat tests/golden --filter cli/help
 ```
 
 | Option            | Use                                                      |
 | ----------------- | -------------------------------------------------------- |
 | `--gurat <path>`  | The `gurat` program to test. Required.                   |
-| `--filter <text>` | Run only the tests whose path below the test folder contains the text, for example `cli/version`. |
+| `--filter <text>` | Run only the tests whose path below the test folder contains the text, for example `cli/help`. |
 | `--target <name>` | Run only the tests for this target. The default is `native`. |
 | `--bless`         | Write the actual output into the expected files of each test whose output or exit code is different. |
 

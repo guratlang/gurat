@@ -46,7 +46,7 @@ gets only fixes for the release.
 2. In the same file, set `GURAT_VERSION_LABEL` to an empty string:
    `set(GURAT_VERSION_LABEL "")`.
 3. Build, then update the expected output of the version golden test
-   (`tests/golden/cli/version/stdout.txt`) to `gurat X.Y.Z`. If the
+   (`tests/golden/frontend/version/stdout.txt`) to `gurat X.Y.Z`. If the
    golden runner has the option `--bless`, use it to write the file.
 4. Run all tests.
 5. Commit: `chore(release): set the version to X.Y.Z`.
@@ -119,7 +119,7 @@ starts the next version.
    (`0.Y+1.0`):
    1. Set `project(VERSION <next>)` and
       `set(GURAT_VERSION_LABEL "dev")`.
-   2. Update `tests/golden/cli/version/stdout.txt` to
+   2. Update `tests/golden/frontend/version/stdout.txt` to
       `gurat <next>-dev`.
    3. Run all tests.
    4. Commit: `chore: start version <next>-dev`.

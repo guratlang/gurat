@@ -195,6 +195,7 @@ help: did you mean `puts` (from "stdio.h")?
 
 - M1 adds two optional CI jobs: `windows-msvc` (Windows x86-64, MSVC, LLVM 23 from the official Windows archive) and `macos-arm64` (Homebrew LLVM 23). They are not required checks.
 - In M1 these jobs build `gurat` and run only the golden tests in the `frontend` group. These tests import no C header and link no program (for example `--version`, and E0001 for `zzz()` in a file with no import). C import, linking and running on Windows and macOS come in M6.
+- On these systems, `gurat build` and `gurat run` show the errors in a source file, the same as on Linux. For a program with no errors, they write the error "this version of Gurat can make programs only on Linux" with a `help:` line, and exit with 2.
 
 ## Testing Decisions
 

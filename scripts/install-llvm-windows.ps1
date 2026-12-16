@@ -2,7 +2,7 @@
 #
 # Download the LLVM, Clang and LLD 23 development files for Windows x86-64 and
 # MSVC, and unpack them into a new folder. CI uses this script. Then set
-# CMAKE_PREFIX_PATH to the folder.
+# CMAKE_PREFIX_PATH to the folder. The program zstd must be in PATH.
 #
 # Usage: scripts/install-llvm-windows.ps1 -Folder <folder>
 
@@ -18,6 +18,7 @@ $Sha256 = '525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322'
 $Name = "clang+llvm-$Version-x86_64-pc-windows-msvc.tar.zst"
 $Url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$Version/$Name"
 $Archive = Join-Path ([IO.Path]::GetTempPath()) $Name
+$Tar = $Archive -replace '\.zst$', ''
 
 if (Test-Path $Folder) {
   throw "'$Folder' exists already"
@@ -29,9 +30,12 @@ try {
     throw "$Name does not have the expected SHA-256 hash"
   }
   New-Item -ItemType Directory $Folder | Out-Null
-  # The tar of Windows can read zstd archives, but the tar of Git cannot.
-  & "$env:SystemRoot\System32\tar.exe" -xf $Archive -C $Folder --strip-components 1
+  # The tar of Windows can read zstd archives, but not with a window of this
+  # size.
+  zstd --decompress --quiet --long=31 $Archive -o $Tar
+  if ($LASTEXITCODE -ne 0) { throw "cannot decompress $Name" }
+  & "$env:SystemRoot\System32\tar.exe" -xf $Tar -C $Folder --strip-components 1
   if ($LASTEXITCODE -ne 0) { throw "cannot unpack $Name" }
 } finally {
-  Remove-Item $Archive
+  Remove-Item $Archive, $Tar -ErrorAction SilentlyContinue
 }
