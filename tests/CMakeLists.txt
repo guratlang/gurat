@@ -25,6 +25,7 @@ function(add_stop_signal_test Name Source Signal Receiver Exit)
             $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/${Source}"
             ${Signal} ${Receiver} ${Exit}
             "${CMAKE_CURRENT_BINARY_DIR}/run-stop-signal-${Name}")
+  set_tests_properties(run-stop-signal-${Name} PROPERTIES TIMEOUT 120)
 endfunction()
 
 # The exit code of a program that a signal stops is 128 + the signal number.

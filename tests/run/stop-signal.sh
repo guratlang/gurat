@@ -26,12 +26,14 @@ ulimit -c 0
 TMPDIR="$work/tmp" env --default-signal=INT,QUIT setsid \
   "$gurat" run "$source" 2>"$work/stderr.txt" &
 process=$!
+# Each exit from this script also stops the process group, because ctest waits
+# for all processes. dash accepts a negative process ID only in this form.
+trap 'kill -s KILL -- "-$process" 2>/dev/null || true' EXIT
 
 seconds=0
 until grep -q ready "$work/stderr.txt"; do
   if [ "$seconds" -ge 60 ]; then
     echo "the program did not start" >&2
-    kill -KILL -- "-$process"
     exit 1
   fi
   sleep 1
@@ -39,8 +41,8 @@ until grep -q ready "$work/stderr.txt"; do
 done
 
 case $receiver in
-  all) kill -"$signal" -- "-$process" ;;
-  gurat) kill -"$signal" "$process" ;;
+  all) kill -s "$signal" -- "-$process" ;;
+  gurat) kill -s "$signal" "$process" ;;
 esac
 code=0
 wait "$process" || code=$?
@@ -54,7 +56,7 @@ if [ -n "$(ls -A "$work/tmp")" ]; then
   echo "the temporary folder is still there: $(ls -A "$work/tmp")" >&2
   status=1
 fi
-if kill -KILL -- "-$process" 2>/dev/null; then
+if kill -s KILL -- "-$process" 2>/dev/null; then
   echo "the program still runs" >&2
   status=1
 fi
