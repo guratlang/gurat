@@ -81,7 +81,8 @@ The names follow LLVM. clang-tidy checks them
 - The code uses C++23. Do not use compiler extensions.
 - **No exceptions.** The build uses `-fno-exceptions`, the same as LLVM. Do
   not use functions that tell about errors only with an exception, for
-  example `std::vector::at` or `std::stoi`.
+  example `std::vector::at` or `std::stoi`. `std::get` on a `std::variant`
+  is correct only when the code already knows the type of the value.
 - **No RTTI.** The build uses `-fno-rtti`. Do not use `dynamic_cast` or
   `typeid`. For a class hierarchy, use the LLVM casts `llvm::isa`,
   `llvm::cast` and `llvm::dyn_cast`.

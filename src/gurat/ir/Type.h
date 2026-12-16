@@ -3,6 +3,8 @@
 #ifndef GURAT_IR_TYPE_H
 #define GURAT_IR_TYPE_H
 
+#include "llvm/ADT/StringRef.h"
+
 #include <cstdint>
 #include <vector>
 
@@ -19,6 +21,10 @@ enum class Type : std::uint8_t {
   /// this type.
   StringLiteral,
 };
+
+/// The name of a type in Gurat, for example `i32`. For Type::None it is `none`,
+/// which only the IR dump shows. A string literal has no type name.
+llvm::StringRef getTypeName(Type T);
 
 /// The types of the parameters and the result of a function.
 struct Signature {

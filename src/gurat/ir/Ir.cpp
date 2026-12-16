@@ -5,7 +5,6 @@
 #include "gurat/ir/Type.h"
 
 #include "llvm/ADT/StringRef.h"
-#include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include <cstddef>
@@ -17,22 +16,8 @@ using namespace gurat;
 
 namespace {
 
-llvm::StringRef typeName(Type T) {
-  switch (T) {
-  case Type::None:
-    return "none";
-  case Type::I32:
-    return "i32";
-  case Type::CStr:
-    return "cstr";
-  case Type::StringLiteral:
-    break;
-  }
-  llvm_unreachable("the IR does not have this type");
-}
-
 void dumpValue(llvm::raw_ostream &OS, const ir::Value &Value) {
-  OS << typeName(Value.ValueType) << " ";
+  OS << getTypeName(Value.ValueType) << " ";
   if (const auto *Number = std::get_if<std::int32_t>(&Value.Content))
     OS << *Number;
   else if (const auto *Text = std::get_if<std::string>(&Value.Content))
@@ -69,12 +54,12 @@ void dumpFunction(llvm::raw_ostream &OS, const ir::Module &Program,
      << "(";
   llvm::StringRef Separator;
   for (Type Parameter : Function.Type.Parameters) {
-    OS << Separator << typeName(Parameter);
+    OS << Separator << getTypeName(Parameter);
     Separator = ", ";
   }
   if (Function.Type.IsVariadic)
     OS << Separator << "...";
-  OS << ") -> " << typeName(Function.Type.ReturnType) << "\n";
+  OS << ") -> " << getTypeName(Function.Type.ReturnType) << "\n";
   for (std::size_t I = 0; I < Function.Blocks.size(); ++I) {
     OS << "  block" << I << ":\n";
     dumpBlock(OS, Program, Function.Blocks[I]);

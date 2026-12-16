@@ -18,6 +18,7 @@ add_executable(gurat
   driver/StopSignals.cpp
   ir/Ir.cpp
   ir/Lowering.cpp
+  ir/Type.cpp
   link/Link.cpp
   sema/Sema.cpp
   support/Utf8.cpp

@@ -234,7 +234,7 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
   std::string ProgramPath = Folder.file(path::stem(Command.InputPath));
   if (auto Made = makeProgram(Program, Folder, ProgramPath, Signals); !Made)
     return std::unexpected(Made.error());
-  if (Signals.received() != 0)
+  if (Signals.hasSignal())
     return ExitInputError;
   std::string Message;
   bool CannotStart = false;
@@ -263,10 +263,10 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
   // <stdlib.h>, and the check finds only that header.
   // A signal stopped the program, so there is no exit code.
   if (WIFSIGNALED(Status)) {
-    // The user stopped the program, so this is not an error.
-    if (WTERMSIG(Status) == Signals.received())
+    // For example, the user stopped the program, or closed the pipe that gets
+    // its output. This is not an error.
+    if (Signals.stopWith(WTERMSIG(Status)))
       return ExitInputError;
-    Signals.forget();
     // NOLINTNEXTLINE(concurrency-mt-unsafe): gurat has only one thread here
     const char *Reason = ::strsignal(WTERMSIG(Status));
     llvm::errs() << "error: the program stopped: " << Reason << "\n";

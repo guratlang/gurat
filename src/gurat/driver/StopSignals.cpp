@@ -28,6 +28,9 @@ void holdBack(int Signal, siginfo_t *Info, void * /*Context*/) {
 
 } // namespace
 
+// The calls in this file can fail only for a wrong signal number or a process
+// that does not exist now, so their results have no use.
+
 StopSignals::StopSignals() {
   ReceivedSignal = 0;
   for (auto [Signal, OldAction] : llvm::zip_equal(Signals, OldActions)) {
@@ -54,9 +57,14 @@ StopSignals::~StopSignals() {
 // NOLINTBEGIN(readability-convert-member-functions-to-static): the signal
 // handler needs global variables, but only the owner of the object can use them
 
-int StopSignals::received() const { return ReceivedSignal; }
+bool StopSignals::hasSignal() const { return ReceivedSignal != 0; }
 
 void StopSignals::forget() { ReceivedSignal = 0; }
+
+bool StopSignals::stopWith(int Signal) {
+  ReceivedSignal = llvm::is_contained(Signals, Signal) ? Signal : 0;
+  return ReceivedSignal != 0;
+}
 
 void StopSignals::startForwarding(pid_t Process) {
   ForwardProcess = Process;

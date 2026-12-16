@@ -15,7 +15,7 @@ namespace gurat {
 enum class TokenKind : std::uint8_t {
   Identifier,
   IntegerLiteral,
-  /// A string with its quotes. The escapes are not checked.
+  /// A string with its quotes. The lexer does not check the escapes.
   StringLiteral,
   /// From a `"` to the end of the line, when there is no second `"`.
   StringWithNoEnd,

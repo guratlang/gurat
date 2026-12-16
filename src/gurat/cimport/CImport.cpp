@@ -268,6 +268,7 @@ gurat::readCHeader(llvm::StringRef Header) {
     Compiler.createVirtualFileSystem();
     Compiler.createDiagnostics(&Errors, /*ShouldOwnClient=*/false);
     ReadHeaderAction Action(Result);
+    // When this fails, Errors has the reason.
     Compiler.ExecuteAction(Action);
   }
   if (Errors.get())

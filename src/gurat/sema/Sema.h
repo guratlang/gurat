@@ -20,7 +20,7 @@ struct FunctionInfo {
   bool IsMain = false;
 };
 
-/// The results of semantic analysis. A name is never in both lists.
+/// The results of semantic analysis. A function is never in both lists.
 struct SemanticInfo {
   /// In the order of ast::File::Functions.
   std::vector<FunctionInfo> Functions;

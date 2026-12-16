@@ -17,17 +17,17 @@ public:
   explicit Dumper(llvm::raw_ostream &Stream) : OS(&Stream) {}
 
   void dumpFile(const ast::File &Tree) {
-    line() << "File\n";
+    startLine() << "File\n";
     nest([&] {
       for (const ast::CImport &Import : Tree.CImports)
-        line() << "CImport " << Import.Header << "\n";
+        startLine() << "CImport " << Import.Header << "\n";
       for (const ast::Function &Function : Tree.Functions)
         dumpFunction(Function);
     });
   }
 
 private:
-  llvm::raw_ostream &line() { return OS->indent(Indent); }
+  llvm::raw_ostream &startLine() { return OS->indent(Indent); }
 
   void nest(llvm::function_ref<void()> DumpChildren) {
     Indent += 2;
@@ -36,7 +36,7 @@ private:
   }
 
   void dumpFunction(const ast::Function &Function) {
-    line() << "Function " << Function.FunctionName.Text;
+    startLine() << "Function " << Function.FunctionName.Text;
     if (Function.ReturnType)
       *OS << " -> " << Function.ReturnType->Text;
     *OS << "\n";
@@ -51,13 +51,13 @@ private:
   }
 
   void dumpReturn(const ast::ReturnStatement &Return) {
-    line() << "Return\n";
+    startLine() << "Return\n";
     if (Return.Value)
       nest([&] { dumpExpression(*Return.Value); });
   }
 
   void dumpCall(const ast::Call &Call) {
-    line() << "Call " << Call.Callee.Text << "\n";
+    startLine() << "Call " << Call.Callee.Text << "\n";
     nest([&] {
       for (const ast::Expression &Argument : Call.Arguments)
         dumpExpression(Argument);
@@ -69,12 +69,12 @@ private:
       dumpCall(*Call);
     } else if (const auto *String =
                    std::get_if<ast::StringLiteral>(&Expression.Node)) {
-      line() << "StringLiteral \"";
+      startLine() << "StringLiteral \"";
       OS->write_escaped(String->Value) << "\"\n";
     } else if (const auto *Name = std::get_if<ast::Name>(&Expression.Node)) {
-      line() << "Name " << Name->Text << "\n";
+      startLine() << "Name " << Name->Text << "\n";
     } else {
-      line() << "IntegerLiteral ";
+      startLine() << "IntegerLiteral ";
       if (const auto &Value =
               std::get<ast::IntegerLiteral>(Expression.Node).Value)
         *OS << *Value << "\n";

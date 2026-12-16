@@ -61,8 +61,6 @@ llvm::StringRef describeType(Type T) {
   llvm_unreachable("a call that gives no value has its own error");
 }
 
-llvm::StringRef typeName(Type T) { return T == Type::I32 ? "i32" : "cstr"; }
-
 // True when a value can be an argument or a result of the type Expected. Each
 // string literal has a zero byte at its end, so it is also a C string.
 bool isConvertible(Type Actual, Type Expected) {
@@ -74,12 +72,12 @@ bool isConvertible(Type Actual, Type Expected) {
 std::string formatSignature(llvm::StringRef Name, const Signature &Function) {
   llvm::SmallVector<llvm::StringRef, 4> Parameters;
   for (Type Parameter : Function.Parameters)
-    Parameters.push_back(typeName(Parameter));
+    Parameters.push_back(getTypeName(Parameter));
   if (Function.IsVariadic)
     Parameters.push_back("...");
   std::string Result = (Name + "(" + llvm::join(Parameters, ", ") + ")").str();
   if (Function.ReturnType != Type::None)
-    Result += (" -> " + typeName(Function.ReturnType)).str();
+    Result += (" -> " + getTypeName(Function.ReturnType)).str();
   return Result;
 }
 
@@ -121,7 +119,7 @@ private:
   void reportWrongType(SourceRange Range, Type Actual, Type Expected,
                        std::string Help) {
     report(Range,
-           ("this value must have the type `" + typeName(Expected) +
+           ("this value must have the type `" + getTypeName(Expected) +
             "`, but it " + describeType(Actual))
                .str(),
            std::move(Help));

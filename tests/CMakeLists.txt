@@ -17,6 +17,11 @@ foreach(Code 126 127)
             "${CMAKE_CURRENT_SOURCE_DIR}/run/exit-code-${Code}.gur")
 endforeach()
 
+# The program stops itself with SIGTERM. Then gurat stops with the same signal.
+add_test(NAME run-raise
+  COMMAND "${GURAT_SH}" -c "\"$1\" run \"$2\"; test $? -eq 143" sh
+          $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/raise.gur")
+
 # Stop gurat with a signal while the program runs. The golden runner cannot
 # send signals.
 function(add_stop_signal_test Name Source Signal Receiver Exit)
@@ -44,12 +49,31 @@ add_stop_signal_test(ignored stop-signal-ignored.gur HUP all 7)
 set_tests_properties(run-stop-signal-ignored PROPERTIES
   ENVIRONMENT "IGNORED_SIGNAL=HUP")
 
-# Write an error to a closed pipe.
-add_test(NAME run-closed-pipe
-  COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/run/closed-pipe.sh"
-          $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/abort.gur"
-          "${CMAKE_CURRENT_BINARY_DIR}/run-closed-pipe")
-set_tests_properties(run-closed-pipe PROPERTIES TIMEOUT 120)
+# Write to a closed pipe.
+function(add_closed_pipe_test Name Source Output)
+  add_test(NAME run-closed-pipe-${Name}
+    COMMAND "${GURAT_SH}" "${CMAKE_CURRENT_SOURCE_DIR}/run/closed-pipe.sh"
+            $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/${Source}"
+            ${Output} "${CMAKE_CURRENT_BINARY_DIR}/run-closed-pipe-${Name}")
+  set_tests_properties(run-closed-pipe-${Name} PROPERTIES TIMEOUT 120)
+endfunction()
+
+# The program writes to the pipe.
+add_closed_pipe_test(program hello.gur stdout)
+# The program stops with a signal, so gurat writes an error to the pipe.
+add_closed_pipe_test(gurat abort.gur all)
+
+# Call a C function that is not in the C library. The errors of LLD have the
+# name of the temporary folder, so the golden runner cannot compare them.
+add_test(NAME run-unknown-symbol
+  COMMAND "${GURAT_SH}" -c
+          "\"$1\" run unknown-symbol.gur 2>&1; echo \"exit code $?\"" sh
+          $<TARGET_FILE:gurat>
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/run")
+set_tests_properties(run-unknown-symbol PROPERTIES
+  ENVIRONMENT "C_INCLUDE_PATH=."
+  PASS_REGULAR_EXPRESSION
+  "undefined symbol: not_in_the_c_library.*help: this version of Gurat can call only the functions of the C library.*exit code 2")
 
 # Tests of the runner itself. They use the shell as the program under test,
 # so that each test can make the output that it needs with a small script.

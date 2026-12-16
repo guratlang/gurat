@@ -24,11 +24,16 @@ public:
   StopSignals &operator=(const StopSignals &) = delete;
   StopSignals &operator=(StopSignals &&) = delete;
 
-  /// The signal that gurat holds back, or 0.
-  [[nodiscard]] int received() const;
+  /// True when gurat holds a signal back.
+  [[nodiscard]] bool hasSignal() const;
 
   /// Forget the signal, because the program did not stop from it.
   void forget();
+
+  /// Make the destructor stop gurat with the signal that stopped the program.
+  /// Give false for a signal that this object does not hold back, for example
+  /// SIGSEGV. Then gurat does not stop with a signal.
+  bool stopWith(int Signal);
 
   /// From now on, also send the signals to this process. A terminal sends a
   /// signal to gurat and to the program, but an other process can send it only
@@ -47,7 +52,7 @@ private:
   };
   // The settings before this object, in the order of Signals.
   std::array<struct sigaction, Signals.size()> OldActions = {};
-  // The signals that were blocked before block().
+  // The signals that the caller of block() blocked.
   sigset_t OldMask = {};
 };
 
