@@ -83,11 +83,11 @@ void generateFunction(const ir::Function &Function, llvm::Module &Result) {
   llvm::LLVMContext &Context = Result.getContext();
   auto *Type = llvm::FunctionType::get(llvmType(Function.ReturnType, Context),
                                        /*isVarArg=*/false);
-  // The C start-up code calls only the entry function. All other functions stay
-  // local, so that their names cannot replace a function of the C library or
-  // the start-up files.
-  auto Linkage = Function.IsEntry ? llvm::GlobalValue::ExternalLinkage
-                                  : llvm::GlobalValue::InternalLinkage;
+  // The C start-up code calls only main. All other functions stay local, so
+  // that their names cannot replace a function of the C library or the start-up
+  // files.
+  auto Linkage = Function.IsMain ? llvm::GlobalValue::ExternalLinkage
+                                 : llvm::GlobalValue::InternalLinkage;
   auto *Generated =
       llvm::Function::Create(Type, Linkage, Function.Name, Result);
   // Gurat has no exceptions.

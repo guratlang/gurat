@@ -81,6 +81,12 @@ gurat::linkProgram(llvm::StringRef ObjectPath, llvm::StringRef ProgramPath) {
   lld::Result Result = lld::lldMain(Arguments, llvm::outs(), llvm::errs(),
                                     {{.f = lld::Gnu, .d = &lld::elf::link}});
   llvm::CrashRecoveryContext::Disable();
+  if (!Result.canRunAgain)
+    return std::unexpected(SetupError{
+        .Message = "the linker stopped before '" + ProgramPath.str() +
+                   "' was complete",
+        .Help = "make sure that the disk is not full",
+    });
   if (Result.retCode != 0)
     return std::unexpected(LinkError);
   return {};

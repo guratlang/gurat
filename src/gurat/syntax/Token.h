@@ -22,10 +22,10 @@ enum class TokenKind : std::uint8_t {
   LeftBrace,
   RightBrace,
   Arrow,
-  // The end of a statement: a newline after a token that can end one.
+  /// The end of a statement: a newline after a token that can end one.
   StatementEnd,
   EndOfFile,
-  // A character that no token starts with.
+  /// A character that no token starts with.
   Unknown,
 };
 

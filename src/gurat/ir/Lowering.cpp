@@ -8,6 +8,7 @@
 #include "gurat/syntax/Ast.h"
 
 #include "llvm/ADT/STLExtras.h"
+#include "llvm/Support/ErrorHandling.h"
 
 #include <cstdint>
 
@@ -16,10 +17,11 @@ using namespace gurat;
 namespace {
 
 ir::Constant lowerLiteral(const ast::IntegerLiteral &Literal) {
-  // Semantic analysis checked that the value fits in an i32.
+  if (!Literal.Value)
+    llvm_unreachable("semantic analysis rejects a number that is too large");
   return {
       .ValueType = Type::I32,
-      .Value = static_cast<std::int32_t>(Literal.Value.value_or(0)),
+      .Value = static_cast<std::int32_t>(*Literal.Value),
   };
 }
 
@@ -31,7 +33,7 @@ ir::Function lowerFunction(const ast::Function &Function,
   ir::Function Result = {
       .Name = Function.FunctionName.Text.str(),
       .ReturnType = ExitsWithZero ? Type::I32 : Info.ReturnType,
-      .IsEntry = Info.IsMain,
+      .IsMain = Info.IsMain,
       .Blocks = {},
   };
   ir::Block Entry;

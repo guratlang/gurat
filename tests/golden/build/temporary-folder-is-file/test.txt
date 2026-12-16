@@ -1,0 +1,2 @@
+args: build main.gur
+env: TMPDIR=main.gur

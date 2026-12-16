@@ -89,15 +89,14 @@ std::string pathError(llvm::StringRef Action, llvm::StringRef FilePath,
 class TemporaryFolder {
 public:
   static std::expected<TemporaryFolder, SetupError> create() {
-    TemporaryFolder Result;
-    if (std::error_code EC =
-            fs::createUniqueDirectory("gurat", Result.FolderPath))
+    llvm::SmallString<128> NewPath;
+    if (std::error_code EC = fs::createUniqueDirectory("gurat", NewPath))
       return std::unexpected(SetupError{
           .Message = "cannot make a temporary folder: " + EC.message(),
           .Help = "make sure that the folder in TMPDIR exists and that you "
                   "can write to it",
       });
-    return Result;
+    return TemporaryFolder(NewPath);
   }
 
   TemporaryFolder(TemporaryFolder &&Other) noexcept
@@ -124,7 +123,7 @@ public:
   }
 
 private:
-  TemporaryFolder() = default;
+  explicit TemporaryFolder(llvm::StringRef Path) : FolderPath(Path) {}
 
   llvm::SmallString<128> FolderPath;
 };
@@ -158,14 +157,21 @@ std::expected<void, SetupError> makeProgram(const ir::Module &Program,
   return linkProgram(ObjectPath, ProgramPath);
 }
 
+// A device such as /dev/null, or a pipe.
+bool isDevice(llvm::StringRef FilePath) {
+  return fs::exists(FilePath) && !fs::is_directory(FilePath) &&
+         !fs::is_regular_file(FilePath);
+}
+
 // Make the folder for the output file. Also find the usual problems with the
 // path here, because the errors of LLD do not tell the user what to do.
 std::expected<void, std::error_code>
 prepareOutputPath(llvm::StringRef OutputPath) {
-  if (fs::is_directory(OutputPath) || path::is_separator(OutputPath.back()))
+  // LLVM gives the file name "." for a path that ends with a separator.
+  if (fs::is_directory(OutputPath) || path::filename(OutputPath) == ".")
     return std::unexpected(std::make_error_code(std::errc::is_a_directory));
-  // A device such as /dev/null needs no new file in its folder.
-  if (fs::exists(OutputPath) && !fs::is_regular_file(OutputPath))
+  // A device needs no new file in its folder.
+  if (isDevice(OutputPath))
     return {};
   llvm::StringRef Parent = path::parent_path(OutputPath);
   if (Parent.empty())
@@ -197,7 +203,19 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
         .Message = pathError("write", OutputPath, Prepared.error()),
         .Help = "",
     });
-  return makeProgram(Program, Folder, OutputPath);
+  if (!isDevice(OutputPath))
+    return makeProgram(Program, Folder, OutputPath);
+  // LLD stops gurat when it cannot write to a device, so LLD writes a file and
+  // gurat copies it.
+  std::string ProgramPath = Folder.file("program");
+  if (auto Made = makeProgram(Program, Folder, ProgramPath); !Made)
+    return Made;
+  if (std::error_code EC = fs::copy_file(ProgramPath, OutputPath))
+    return std::unexpected(SetupError{
+        .Message = pathError("write", OutputPath, EC),
+        .Help = "",
+    });
+  return {};
 }
 
 // Build the program in Folder, run it and return its exit code.
@@ -221,7 +239,8 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
                 "TMPDIR",
     });
   int Status = 0;
-  if (llvm::sys::RetryAfterSignal(-1, ::waitpid, Process.Pid, &Status, 0) == -1)
+  if (llvm::sys::RetryAfterSignal(/*Fail=*/-1, ::waitpid, Process.Pid, &Status,
+                                  /*options=*/0) == -1)
     return std::unexpected(SetupError{
         .Message = "cannot wait for the program: " +
                    std::error_code(errno, std::generic_category()).message(),
@@ -241,10 +260,11 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
 }
 
 int buildOrRun(const CommandLine &Command) {
-  // The program gets its name from the source file, so a name that is only an
-  // extension is not possible.
-  llvm::StringRef InputName = path::filename(Command.InputPath);
-  if (!InputName.ends_with(SourceExtension) || InputName == SourceExtension)
+  // The program gets its name from the source file. A name such as '.gur' or
+  // '..gur' leaves no name for the program.
+  llvm::StringRef ProgramName = path::filename(Command.InputPath);
+  if (!ProgramName.consume_back(SourceExtension) ||
+      ProgramName.ltrim('.').empty())
     return fail({
         .Message = "'" + Command.InputPath + "' is not a Gurat source file",
         .Help = "the name of a source file ends with '.gur'",

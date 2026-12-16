@@ -9,7 +9,7 @@ namespace gurat {
 
 /// The type of a value or of the result of a function.
 enum class Type : std::uint8_t {
-  // The result type of a function that gives no result.
+  /// The result type of a function that gives no result.
   None,
   I32,
 };

@@ -39,7 +39,7 @@ struct Function {
   std::string Name;
   Type ReturnType = Type::None;
   /// The program starts at this function. Its result is the exit code.
-  bool IsEntry = false;
+  bool IsMain = false;
   /// The function starts at the first block.
   std::vector<Block> Blocks;
 };
