@@ -1,0 +1,7 @@
+error: function parameters are not supported yet
+ --> main.gur:1:8
+  |
+1 | fn add(a: i32, b: i32) -> i32 {
+  |        ^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number

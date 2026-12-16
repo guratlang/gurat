@@ -8,6 +8,7 @@
 #include "gurat/syntax/Token.h"
 
 #include "llvm/ADT/StringRef.h"
+#include "llvm/ADT/StringSwitch.h"
 #include "llvm/ADT/Twine.h"
 
 #include <cstddef>
@@ -30,6 +31,46 @@ std::string makeMissingBraceHelp(const ast::Function &Function) {
          Function.FunctionName.Text.str() + "`";
 }
 
+// An error for correct Gurat code that this version cannot compile. Subject
+// starts the message, for example "comments are".
+Diagnostic makeNotSupportedError(SourceRange Range,
+                                 const llvm::Twine &Subject) {
+  return {
+      .Range = Range,
+      .Message = (Subject + " not supported yet").str(),
+      .Help = "this is a limit of this version of Gurat: a function can only "
+              "return a whole number",
+  };
+}
+
+// True for a character that no token starts with, if the list has it.
+bool isOneOf(const Token &Character, llvm::StringRef Characters) {
+  return Character.Kind == TokenKind::Unknown &&
+         Characters.contains(Character.Text);
+}
+
+// The keywords that start a declaration or a statement in a later version.
+bool isPlannedKeyword(const Token &Word) {
+  return Word.Kind == TokenKind::Identifier &&
+         llvm::StringSwitch<bool>(Word.Text)
+             .Cases({"import", "export", "const", "let", "var"}, true)
+             .Cases({"struct", "enum", "if", "match", "for", "while"}, true)
+             .Cases({"defer", "errdefer", "try", "unsafe", "unchecked"}, true)
+             .Default(false);
+}
+
+bool isPlannedOperator(const Token &Operator) {
+  return isOneOf(Operator, "+-*/%<>=!&|^?") ||
+         (Operator.Kind == TokenKind::Identifier && Operator.Text == "as");
+}
+
+// True for a value that a later version has, for example a name, a string, a
+// negative number or a list.
+bool startsPlannedValue(const Token &First) {
+  return First.Kind == TokenKind::Identifier ||
+         First.Kind == TokenKind::LeftParen || isOneOf(First, "\"'-!.[");
+}
+
 class Parser {
 public:
   explicit Parser(llvm::StringRef Text) : Lex(Text), Current(Lex.next()) {}
@@ -39,6 +80,7 @@ public:
 private:
   std::expected<ast::Function, Diagnostic> parseFunction();
   std::expected<ast::ReturnStatement, Diagnostic> parseReturn();
+  std::expected<ast::IntegerLiteral, Diagnostic> parseInteger();
 
   // Go to the next token and return the one before it.
   Token advance() {
@@ -54,23 +96,12 @@ private:
   // the end of the file.
   std::expected<void, Diagnostic> expectStatementEnd();
 
-  [[nodiscard]] std::unexpected<Diagnostic>
-  makeExpectedError(llvm::StringRef What, llvm::StringRef Help) const {
-    SourceRange Range = Current.Range;
-    // At the end of a line, the missing part belongs after the last token.
-    if (Current.Kind == TokenKind::StatementEnd ||
-        Current.Kind == TokenKind::EndOfFile)
-      Range = {.Begin = PreviousEnd, .End = PreviousEnd};
-    return std::unexpected(Diagnostic{
-        .Range = Range,
-        .Message = ("expected " + What).str(),
-        .Help = Help.str(),
-    });
-  }
-
-  // The help for a token that cannot start a statement of this function.
-  [[nodiscard]] std::string
-  makeStatementHelp(const ast::Function &Function) const;
+  // The errors for a Current token that is not correct at its position.
+  [[nodiscard]] Diagnostic makeExpectedError(llvm::StringRef What,
+                                             llvm::StringRef Help) const;
+  [[nodiscard]] Diagnostic makeDeclarationError() const;
+  [[nodiscard]] Diagnostic
+  makeStatementError(const ast::Function &Function) const;
 
   Lexer Lex;
   Token Current;
@@ -80,23 +111,53 @@ private:
 
 } // namespace
 
-std::string Parser::makeStatementHelp(const ast::Function &Function) const {
-  switch (Current.Kind) {
-  case TokenKind::KeywordFn:
-    return makeMissingBraceHelp(Function);
-  case TokenKind::IntegerLiteral:
-    return "to return this value, write `return " + Current.Text.str() +
-           "` on one line";
-  default:
-    return "a function can have only `return` statements in this version of "
-           "Gurat";
-  }
+Diagnostic Parser::makeExpectedError(llvm::StringRef What,
+                                     llvm::StringRef Help) const {
+  if (Current.Kind == TokenKind::Comment)
+    return makeNotSupportedError(Current.Range, "comments are");
+  SourceRange Range = Current.Range;
+  // At the end of a line, the missing part belongs after the last token.
+  if (Current.Kind == TokenKind::StatementEnd ||
+      Current.Kind == TokenKind::EndOfFile)
+    Range = {.Begin = PreviousEnd, .End = PreviousEnd};
+  return {
+      .Range = Range,
+      .Message = ("expected " + What).str(),
+      .Help = Help.str(),
+  };
+}
+
+Diagnostic Parser::makeDeclarationError() const {
+  if (isPlannedKeyword(Current))
+    return makeNotSupportedError(Current.Range, "`" + Current.Text + "` is");
+  if (isOneOf(Current, "#"))
+    return makeNotSupportedError(Current.Range, "directives are");
+  return makeExpectedError("`fn`", FunctionHelp);
+}
+
+Diagnostic Parser::makeStatementError(const ast::Function &Function) const {
+  constexpr llvm::StringLiteral What = "a statement or `}`";
+  if (isPlannedKeyword(Current))
+    return makeNotSupportedError(Current.Range, "`" + Current.Text + "` is");
+  if (isOneOf(Current, "#"))
+    return makeNotSupportedError(Current.Range, "directives are");
+  if (Current.Kind == TokenKind::Identifier &&
+      Lexer(Lex).next().Kind == TokenKind::LeftParen)
+    return makeNotSupportedError(Current.Range, "function calls are");
+  if (Current.Kind == TokenKind::KeywordFn)
+    return makeExpectedError(What, makeMissingBraceHelp(Function));
+  if (Current.Kind == TokenKind::IntegerLiteral)
+    return makeExpectedError(What, "to return this value, write `return " +
+                                       Current.Text.str() + "` on one line");
+  return makeExpectedError(What,
+                           "a function can have only `return` statements in "
+                           "this version of Gurat");
 }
 
 std::expected<Token, Diagnostic>
 Parser::expect(TokenKind Kind, llvm::StringRef What, llvm::StringRef Help) {
   if (Current.Kind != Kind)
-    return makeExpectedError(What, Help);
+    return std::unexpected(makeExpectedError(What, Help));
   return advance();
 }
 
@@ -113,22 +174,44 @@ std::expected<void, Diagnostic> Parser::expectStatementEnd() {
   return {};
 }
 
+std::expected<ast::IntegerLiteral, Diagnostic> Parser::parseInteger() {
+  Token Literal = advance();
+  // A later version has more forms of numbers, for example `0x2A` and `7.5`.
+  while (Current.Range.Begin == PreviousEnd &&
+         (Current.Kind == TokenKind::Identifier ||
+          Current.Kind == TokenKind::IntegerLiteral || isOneOf(Current, ".")))
+    advance();
+  if (PreviousEnd != Literal.Range.End)
+    return std::unexpected(makeNotSupportedError(
+        {.Begin = Literal.Range.Begin, .End = PreviousEnd},
+        "this kind of number is"));
+  ast::IntegerLiteral Number = {
+      .Range = Literal.Range,
+      .Value = std::nullopt,
+  };
+  std::uint64_t Value = 0;
+  // getAsInteger gives true when the number does not fit.
+  if (!Literal.Text.getAsInteger(/*Radix=*/10, Value))
+    Number.Value = Value;
+  return Number;
+}
+
 std::expected<ast::ReturnStatement, Diagnostic> Parser::parseReturn() {
   ast::ReturnStatement Return = {
       .Range = advance().Range,
       .Value = std::nullopt,
   };
   if (Current.Kind == TokenKind::IntegerLiteral) {
-    Token Literal = advance();
-    ast::IntegerLiteral Number = {
-        .Range = Literal.Range,
-        .Value = std::nullopt,
-    };
-    std::uint64_t Value = 0;
-    // getAsInteger gives true when the number does not fit.
-    if (!Literal.Text.getAsInteger(/*Radix=*/10, Value))
-      Number.Value = Value;
-    Return.Value = Number;
+    auto Number = parseInteger();
+    if (!Number)
+      return std::unexpected(Number.error());
+    Return.Value = *Number;
+    if (isPlannedOperator(Current))
+      return std::unexpected(
+          makeNotSupportedError(Current.Range, "operators are"));
+  } else if (startsPlannedValue(Current)) {
+    return std::unexpected(
+        makeNotSupportedError(Current.Range, "this kind of value is"));
   }
   if (auto End = expectStatementEnd(); !End)
     return std::unexpected(End.error());
@@ -136,24 +219,37 @@ std::expected<ast::ReturnStatement, Diagnostic> Parser::parseReturn() {
 }
 
 std::expected<ast::Function, Diagnostic> Parser::parseFunction() {
-  if (auto Fn = expect(TokenKind::KeywordFn, "`fn`", FunctionHelp); !Fn)
-    return std::unexpected(Fn.error());
+  if (Current.Kind != TokenKind::KeywordFn)
+    return std::unexpected(makeDeclarationError());
+  advance();
   auto Name = expect(TokenKind::Identifier, "a function name", FunctionHelp);
   if (!Name)
     return std::unexpected(Name.error());
   ast::Function Function;
   Function.FunctionName = {.Range = Name->Range, .Text = Name->Text};
+  if (isOneOf(Current, "["))
+    return std::unexpected(
+        makeNotSupportedError(Current.Range, "generic functions are"));
   if (auto Paren = expect(TokenKind::LeftParen, "`(`", FunctionHelp); !Paren)
     return std::unexpected(Paren.error());
+  if (Current.Kind == TokenKind::Identifier)
+    return std::unexpected(
+        makeNotSupportedError(Current.Range, "function parameters are"));
   if (auto Paren = expect(TokenKind::RightParen, "`)`", FunctionHelp); !Paren)
     return std::unexpected(Paren.error());
 
   if (Current.Kind == TokenKind::Arrow) {
     advance();
+    if (isOneOf(Current, "?"))
+      return std::unexpected(
+          makeNotSupportedError(Current.Range, "optionals are"));
     auto Type = expect(TokenKind::Identifier, "a return type", FunctionHelp);
     if (!Type)
       return std::unexpected(Type.error());
     Function.ReturnType = {.Range = Type->Range, .Text = Type->Text};
+    if (isOneOf(Current, "!"))
+      return std::unexpected(
+          makeNotSupportedError(Current.Range, "error types are"));
   }
 
   auto BodyBegin = expect(TokenKind::LeftBrace, "`{`", FunctionHelp);
@@ -171,11 +267,9 @@ std::expected<ast::Function, Diagnostic> Parser::parseFunction() {
         .Message = "this `{` has no matching `}`",
         .Help = makeMissingBraceHelp(Function),
     });
-  auto Brace = expect(TokenKind::RightBrace, "a statement or `}`",
-                      makeStatementHelp(Function));
-  if (!Brace)
-    return std::unexpected(Brace.error());
-  Function.BodyEnd = Brace->Range;
+  if (Current.Kind != TokenKind::RightBrace)
+    return std::unexpected(makeStatementError(Function));
+  Function.BodyEnd = advance().Range;
   if (auto End = expectStatementEnd(); !End)
     return std::unexpected(End.error());
   return Function;

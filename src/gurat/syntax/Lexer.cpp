@@ -66,6 +66,8 @@ Token Lexer::next() {
   }
   if (Rest.starts_with("->"))
     return make(TokenKind::Arrow, 2);
+  if (Rest.starts_with("//"))
+    return make(TokenKind::Comment, Rest.split('\n').first.rtrim('\r').size());
   switch (Rest.front()) {
   case '\n':
     return make(TokenKind::StatementEnd, 1);

@@ -8,6 +8,7 @@
 
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ADT/StringSet.h"
+#include "llvm/ADT/StringSwitch.h"
 
 #include <cstdint>
 #include <expected>
@@ -23,6 +24,15 @@ namespace {
 
 // The program starts at the function with this name.
 constexpr llvm::StringLiteral MainName = "main";
+
+// The types that a later version of Gurat has.
+bool isPlannedType(llvm::StringRef Name) {
+  return llvm::StringSwitch<bool>(Name)
+      .Cases({"i8", "i16", "i64", "isize"}, true)
+      .Cases({"u8", "u16", "u32", "u64", "usize"}, true)
+      .Cases({"f32", "f64", "bool", "str"}, true)
+      .Default(false);
+}
 
 class Analyzer {
 public:
@@ -75,8 +85,11 @@ void Analyzer::analyzeFunction(const ast::Function &Function) {
   if (Function.ReturnType) {
     if (Function.ReturnType->Text != "i32") {
       // The return statements are correct or not only for a known type.
+      llvm::StringRef Name = Function.ReturnType->Text;
       report(Function.ReturnType->Range,
-             "unknown type `" + Function.ReturnType->Text.str() + "`",
+             isPlannedType(Name)
+                 ? "the type `" + Name.str() + "` is not supported yet"
+                 : "unknown type `" + Name.str() + "`",
              "this version of Gurat has only the type `i32`");
       return;
     }

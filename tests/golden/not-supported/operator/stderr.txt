@@ -1,0 +1,7 @@
+error: operators are not supported yet
+ --> main.gur:2:14
+  |
+2 |     return 3 + 4
+  |              ^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number

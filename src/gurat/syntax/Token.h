@@ -25,6 +25,8 @@ enum class TokenKind : std::uint8_t {
   /// The end of a statement: a newline after a token that can end one.
   StatementEnd,
   EndOfFile,
+  /// From `//` to the end of the line.
+  Comment,
   /// A character that no token starts with.
   Unknown,
 };
