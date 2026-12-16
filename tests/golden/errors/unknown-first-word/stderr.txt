@@ -1,0 +1,7 @@
+error: expected `fn`
+ --> main.gur:2:1
+  |
+2 | int main() {
+  | ^^^
+  |
+help: a function starts with one line, for example `fn main() -> i32 {`

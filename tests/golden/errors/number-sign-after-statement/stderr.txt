@@ -1,0 +1,7 @@
+error: expected a new line
+ --> main.gur:2:14
+  |
+2 |     return 7 # seven
+  |              ^
+  |
+help: remove the text after the statement: a new line ends a statement

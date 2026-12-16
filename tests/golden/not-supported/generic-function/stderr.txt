@@ -1,0 +1,7 @@
+error: generic functions are not supported yet
+ --> main.gur:1:9
+  |
+1 | fn first[T]() {
+  |         ^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number

@@ -1,0 +1,7 @@
+error: expected a return type
+ --> main.gur:1:14
+  |
+1 | fn main() -> {
+  |              ^
+  |
+help: a function starts with one line, for example `fn main() -> i32 {`

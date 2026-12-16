@@ -1,0 +1,7 @@
+error: `if` is not supported yet
+ --> main.gur:2:5
+  |
+2 |     if ready {
+  |     ^^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number

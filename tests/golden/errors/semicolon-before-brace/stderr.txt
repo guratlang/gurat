@@ -1,0 +1,7 @@
+error: expected a new line
+ --> main.gur:1:28
+  |
+1 | fn main() -> i32 { return 7; }
+  |                            ^
+  |
+help: remove the `;`: a new line ends a statement

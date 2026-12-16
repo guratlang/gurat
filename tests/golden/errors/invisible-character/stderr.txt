@@ -1,0 +1,7 @@
+error: unexpected character U+200B
+ --> main.gur:2:8
+  |
+2 |     ret�urn 7
+  |        ^
+  |
+help: replace or remove this character: Gurat code has only the characters of an English keyboard

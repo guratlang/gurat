@@ -1,2 +1,7 @@
 error: there is more than one function `main`
  --> main.gur:4:4
+  |
+4 | fn main() {
+  |    ^^^^
+  |
+help: give each function a different name

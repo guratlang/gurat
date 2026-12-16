@@ -1,0 +1,7 @@
+error: expected a value or a new line
+ --> main.gur:2:12
+  |
+2 |     return +7
+  |            ^
+  |
+help: write a whole number after `return`, for example `return 0`

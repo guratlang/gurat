@@ -2,6 +2,7 @@
 
 #include "gurat/syntax/Lexer.h"
 
+#include "gurat/support/Utf8.h"
 #include "gurat/syntax/Token.h"
 
 #include "llvm/ADT/StringExtras.h"
@@ -17,6 +18,11 @@ namespace {
 
 // An identifier has only ASCII letters, digits and '_'.
 bool isIdentifierCharacter(char C) { return llvm::isAlnum(C) || C == '_'; }
+
+// True for a blank or a printable ASCII character.
+bool isSourceCharacter(char C) {
+  return llvm::isPrint(C) || llvm::StringRef("\t\r\n").contains(C);
+}
 
 // A newline after one of these tokens ends the statement. After all other
 // tokens the statement continues on the next line.
@@ -58,6 +64,13 @@ Token Lexer::next() {
                 Rest.take_while(llvm::isDigit).size());
   if (isIdentifierCharacter(Rest.front())) {
     llvm::StringRef Word = Rest.take_while(isIdentifierCharacter);
+    llvm::StringRef AfterWord = Rest.substr(Word.size());
+    // In a word such as `café`, the wrong character is the mistake, and not
+    // the part before it.
+    if (!AfterWord.empty() && !isSourceCharacter(AfterWord.front())) {
+      Position += Word.size();
+      return make(TokenKind::Unknown, decodeCodePoint(AfterWord).Length);
+    }
     TokenKind Kind = llvm::StringSwitch<TokenKind>(Word)
                          .Case("fn", TokenKind::KeywordFn)
                          .Case("return", TokenKind::KeywordReturn)
@@ -66,6 +79,13 @@ Token Lexer::next() {
   }
   if (Rest.starts_with("->"))
     return make(TokenKind::Arrow, 2);
+  if (Rest.starts_with("//") || Rest.starts_with("/*")) {
+    llvm::StringRef Line = Rest.split('\n').first.rtrim('\r');
+    std::size_t End = Line.find("*/", 2);
+    if (Rest[1] == '/' || End == llvm::StringRef::npos)
+      return make(TokenKind::Comment, Line.size());
+    return make(TokenKind::Comment, End + 2);
+  }
   switch (Rest.front()) {
   case '\n':
     return make(TokenKind::StatementEnd, 1);
@@ -78,6 +98,6 @@ Token Lexer::next() {
   case '}':
     return make(TokenKind::RightBrace, 1);
   default:
-    return make(TokenKind::Unknown, 1);
+    return make(TokenKind::Unknown, decodeCodePoint(Rest).Length);
   }
 }

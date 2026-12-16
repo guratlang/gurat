@@ -1,0 +1,7 @@
+error: unexpected character U+1F600
+ --> main.gur:2:5
+  |
+2 |     😀 😀
+  |     ^^
+  |
+help: replace or remove this character: Gurat code has only the characters of an English keyboard

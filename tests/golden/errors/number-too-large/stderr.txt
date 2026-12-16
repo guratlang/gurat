@@ -1,2 +1,7 @@
-error: this number is too large for `i32` (the largest value is 2147483647)
+error: this number is too large for `i32`
  --> main.gur:2:12
+  |
+2 |     return 2147483648
+  |            ^^^^^^^^^^
+  |
+help: the largest value of `i32` is 2147483647

@@ -1,2 +1,7 @@
 error: expected a new line
  --> main.gur:1:13
+  |
+1 | fn one() {} fn main() {}
+  |             ^^
+  |
+help: start each statement and each function on a new line

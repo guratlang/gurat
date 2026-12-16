@@ -1,0 +1,7 @@
+error: comments are not supported yet
+ --> main.gur:2:7
+  |
+2 |     x /* c */ = 1
+  |       ^^^^^^^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number

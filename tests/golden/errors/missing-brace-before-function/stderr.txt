@@ -1,0 +1,7 @@
+error: expected a statement or `}`
+ --> main.gur:4:1
+  |
+4 | fn main() {
+  | ^^
+  |
+help: add a `}` at the end of the function `one`

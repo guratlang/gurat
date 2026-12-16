@@ -1,0 +1,7 @@
+error: expected a new line
+ --> main.gur:2:14
+  |
+2 |     return 7 8
+  |              ^
+  |
+help: remove the `8`: a new line ends a statement

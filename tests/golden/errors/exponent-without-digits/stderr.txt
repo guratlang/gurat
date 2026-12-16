@@ -1,0 +1,7 @@
+error: this is not a correct number
+ --> main.gur:2:12
+  |
+2 |     return 1e-
+  |            ^^^
+  |
+help: write a whole number with only the digits 0 to 9

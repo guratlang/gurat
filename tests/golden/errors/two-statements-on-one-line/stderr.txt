@@ -1,0 +1,7 @@
+error: expected a new line
+ --> main.gur:2:14
+  |
+2 |     return 7 return 8
+  |              ^^^^^^
+  |
+help: start each statement and each function on a new line

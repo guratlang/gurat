@@ -1,0 +1,3 @@
+#panic_handler
+fn main() {
+}

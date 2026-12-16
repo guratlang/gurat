@@ -1,0 +1,7 @@
+error: this text is not UTF-8
+ --> main.gur:1:8
+  |
+1 | fn main���() {
+  |        ^
+  |
+help: save the file with the encoding UTF-8

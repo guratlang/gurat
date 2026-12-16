@@ -38,6 +38,20 @@ $ echo $?
 
 A `main` with no return type exits with 0. A new line ends a statement.
 
+An error shows the position, the source line and what to do next. A feature
+that is planned gives a "not supported yet" error:
+
+```console
+$ gurat run answer.gur
+error: `let` is not supported yet
+ --> answer.gur:2:5
+  |
+2 |     let answer = 42
+  |     ^^^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number
+```
+
 ## Build from source
 
 You need:

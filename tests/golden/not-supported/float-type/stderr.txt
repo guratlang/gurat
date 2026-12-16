@@ -1,0 +1,7 @@
+error: the type `f32` is not supported yet
+ --> main.gur:1:14
+  |
+1 | fn main() -> f32 {
+  |              ^^^
+  |
+help: this version of Gurat has only the type `i32`

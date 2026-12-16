@@ -1,0 +1,7 @@
+error: this kind of number is not supported yet
+ --> main.gur:2:12
+  |
+2 |     return 1E+5
+  |            ^^^^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number

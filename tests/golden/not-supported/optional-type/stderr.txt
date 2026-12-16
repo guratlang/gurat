@@ -1,0 +1,7 @@
+error: optionals are not supported yet
+ --> main.gur:1:14
+  |
+1 | fn main() -> ?i32 {
+  |              ^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number

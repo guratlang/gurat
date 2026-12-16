@@ -1,0 +1,7 @@
+error: unexpected character U+FEFF
+ --> main.gur:2:13
+  |
+2 |     return 7�
+  |             ^
+  |
+help: replace or remove this character: Gurat code has only the characters of an English keyboard
