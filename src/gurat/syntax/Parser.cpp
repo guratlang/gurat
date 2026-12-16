@@ -211,6 +211,8 @@ Diagnostic Parser::makeStatementError(const ast::Function &Function) const {
     return makeNotSupportedError(Current.Range, "`" + Current.Text + "` is");
   if (Current.Kind == TokenKind::Identifier) {
     Token Next = Lexer(Lex).next();
+    if (Next.Kind == TokenKind::Comment)
+      return makeNotSupportedError(Next.Range, "comments are");
     if (Next.Kind == TokenKind::LeftParen)
       return makeNotSupportedError(Current.Range, "function calls are");
     // For example `a = 1`, `a.b = 1` and `a[0] = 1`.
@@ -241,15 +243,14 @@ std::string Parser::makeStatementEndHelp() const {
       Current.Kind == TokenKind::KeywordReturn ||
       Current.Kind == TokenKind::Identifier)
     return "start each statement and each function on a new line";
-  llvm::StringRef After = Source.substr(Current.Range.End).ltrim(" \t\r");
+  llvm::StringRef After = Source.substr(Current.Range.End).ltrim(" \t\r;");
   if (Current.Text == ";" && !After.empty() && After.front() != '\n' &&
       After.front() != '}')
     return "replace the `;` with a new line";
-  if (Current.Kind == TokenKind::IntegerLiteral ||
-      Current.Kind == TokenKind::RightParen || isOneOf(Current, ";,"))
-    return "remove the `" + Current.Text.str() +
-           "`: a new line ends a statement";
-  return "remove the text after the statement: a new line ends a statement";
+  if (Current.Kind == TokenKind::LeftParen ||
+      Current.Kind == TokenKind::LeftBrace || isOneOf(Current, "#\"'["))
+    return "remove the text after the statement: a new line ends a statement";
+  return "remove the `" + Current.Text.str() + "`: a new line ends a statement";
 }
 
 std::expected<void, Diagnostic> Parser::expectStatementEnd() {
@@ -317,7 +318,7 @@ Parser::parseReturn(const ast::Function &Function) {
         "a value or a new line",
         Function.ReturnType
             ? "write a whole number after `return`, for example `return 0`"
-            : "remove the text after `return`: the function `" +
+            : "remove the `" + Current.Text.str() + "`: the function `" +
                   Function.FunctionName.Text.str() + "` has no return type"));
   }
   if (auto End = expectStatementEnd(); !End)

@@ -4,4 +4,4 @@ error: expected a value or a new line
 2 |     return )
   |            ^
   |
-help: remove the text after `return`: the function `main` has no return type
+help: remove the `)`: the function `main` has no return type
