@@ -159,15 +159,21 @@ private:
 
   void readFunction(const clang::FunctionDecl &Function,
                     clang::ASTNameGenerator &SymbolNames) {
+    std::string Symbol = SymbolNames.getName(&Function);
     auto Type = importSignature(Function);
-    if (Type)
-      Result->Functions.try_emplace(
-          Function.getName(), CFunction{
-                                  .Symbol = SymbolNames.getName(&Function),
-                                  .Type = std::move(*Type),
-                              });
-    else
+    if (!Type)
       addUnsupportedName(Function.getName(), "function", Type.error());
+    else if (llvm::StringRef(Symbol).starts_with("llvm."))
+      addUnsupportedName(Function.getName(), "function",
+                         "its name in the object file is `" + Symbol +
+                             "`, and LLVM uses such names for its own "
+                             "functions");
+    else
+      Result->Functions.try_emplace(Function.getName(),
+                                    CFunction{
+                                        .Symbol = std::move(Symbol),
+                                        .Type = std::move(*Type),
+                                    });
   }
 
   void readMacros(const clang::SourceManager &Sources) {
