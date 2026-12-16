@@ -1,0 +1,5 @@
+import c "undefined.h"
+
+fn main() -> i32 {
+    return LIMIT
+}

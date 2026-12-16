@@ -54,6 +54,10 @@ Checks:
   # type for each argument costs more than it gives.
   - -bugprone-easily-swappable-parameters
 
+  # A syntax tree has trees in it, for example a call in an argument of a call.
+  # The compiler uses recursion to read and to check them, the same as Clang.
+  - -misc-no-recursion
+
   # Gurat puts all file-local functions and types in an anonymous namespace.
   # LLVM wants static functions, but one rule for all file-local names is
   # easier.

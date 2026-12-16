@@ -101,15 +101,15 @@ llvm::FunctionType *llvmFunctionType(const Signature &Type,
 class Generator {
 public:
   Generator(const ir::Module &GuratProgram, llvm::Module &Module)
-      : Program(GuratProgram), Result(Module) {}
+      : Program(&GuratProgram), Result(&Module) {}
 
   void generate() {
     // A function can call a function that comes after it, so all functions
     // must exist before the first body.
-    for (const ir::Function &Function : Program.Functions)
+    for (const ir::Function &Function : Program->Functions)
       Functions.push_back(declareFunction(Function));
     for (const auto &[Function, Generated] :
-         llvm::zip_equal(Program.Functions, Functions))
+         llvm::zip_equal(Program->Functions, Functions))
       for (const ir::Block &Block : Function.Blocks)
         generateBlock(Block, *Generated);
   }
@@ -118,15 +118,15 @@ private:
   llvm::Function *declareFunction(const ir::Function &Function);
   void generateBlock(const ir::Block &Block, llvm::Function &Generated);
 
-  const ir::Module &Program;
-  llvm::Module &Result;
+  const ir::Module *Program;
+  llvm::Module *Result;
   // In the order of Program.Functions.
   std::vector<llvm::Function *> Functions;
 };
 
 llvm::Function *Generator::declareFunction(const ir::Function &Function) {
   llvm::FunctionType *Type =
-      llvmFunctionType(Function.Type, Result.getContext());
+      llvmFunctionType(Function.Type, Result->getContext());
   bool IsCFunction = Function.Blocks.empty();
   // The C start-up code calls only main. All other functions stay local, so
   // that their names cannot replace a function of the C library or the start-up
@@ -138,7 +138,7 @@ llvm::Function *Generator::declareFunction(const ir::Function &Function) {
       Type, Linkage,
       Linkage == llvm::GlobalValue::InternalLinkage ? "gurat." + Function.Name
                                                     : Function.Name,
-      Result);
+      *Result);
   // Gurat has no exceptions.
   if (!IsCFunction)
     Generated->setDoesNotThrow();
@@ -148,7 +148,7 @@ llvm::Function *Generator::declareFunction(const ir::Function &Function) {
 void Generator::generateBlock(const ir::Block &Block,
                               llvm::Function &Generated) {
   llvm::IRBuilder<> Builder(
-      llvm::BasicBlock::Create(Result.getContext(), /*Name=*/"", &Generated));
+      llvm::BasicBlock::Create(Result->getContext(), /*Name=*/"", &Generated));
   std::vector<llvm::Value *> CallResults;
   auto GenerateValue = [&](const ir::Value &Value) -> llvm::Value * {
     if (const auto *Number = std::get_if<std::int32_t>(&Value.Content))

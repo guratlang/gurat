@@ -14,7 +14,7 @@ namespace {
 // Writes one line for each node, with two more spaces for each level.
 class Dumper {
 public:
-  explicit Dumper(llvm::raw_ostream &Stream) : OS(Stream) {}
+  explicit Dumper(llvm::raw_ostream &Stream) : OS(&Stream) {}
 
   void dumpFile(const ast::File &Tree) {
     line() << "File\n";
@@ -27,7 +27,7 @@ public:
   }
 
 private:
-  llvm::raw_ostream &line() { return OS.indent(Indent); }
+  llvm::raw_ostream &line() { return OS->indent(Indent); }
 
   void nest(llvm::function_ref<void()> DumpChildren) {
     Indent += 2;
@@ -38,8 +38,8 @@ private:
   void dumpFunction(const ast::Function &Function) {
     line() << "Function " << Function.FunctionName.Text;
     if (Function.ReturnType)
-      OS << " -> " << Function.ReturnType->Text;
-    OS << "\n";
+      *OS << " -> " << Function.ReturnType->Text;
+    *OS << "\n";
     nest([&] {
       for (const ast::Statement &Statement : Function.Body) {
         if (const auto *Call = std::get_if<ast::Call>(&Statement))
@@ -70,20 +70,20 @@ private:
     } else if (const auto *String =
                    std::get_if<ast::StringLiteral>(&Expression.Node)) {
       line() << "StringLiteral \"";
-      OS.write_escaped(String->Value) << "\"\n";
+      OS->write_escaped(String->Value) << "\"\n";
     } else if (const auto *Name = std::get_if<ast::Name>(&Expression.Node)) {
       line() << "Name " << Name->Text << "\n";
     } else {
       line() << "IntegerLiteral ";
       if (const auto &Value =
               std::get<ast::IntegerLiteral>(Expression.Node).Value)
-        OS << *Value << "\n";
+        *OS << *Value << "\n";
       else
-        OS << "too large\n";
+        *OS << "too large\n";
     }
   }
 
-  llvm::raw_ostream &OS;
+  llvm::raw_ostream *OS;
   unsigned Indent = 0;
 };
 

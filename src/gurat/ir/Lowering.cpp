@@ -2,6 +2,7 @@
 
 #include "gurat/ir/Lowering.h"
 
+#include "gurat/cimport/CImport.h"
 #include "gurat/ir/Ir.h"
 #include "gurat/ir/Type.h"
 #include "gurat/sema/Sema.h"
@@ -14,7 +15,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
 #include <utility>
 #include <variant>
 
@@ -29,7 +29,7 @@ ir::Value makeNumber(std::int32_t Number) {
 class Lowerer {
 public:
   explicit Lowerer(const SemanticInfo &SemanticResults)
-      : Info(SemanticResults) {}
+      : Info(&SemanticResults) {}
 
   ir::Module lowerFile(const ast::File &Tree);
 
@@ -40,7 +40,7 @@ private:
                             ir::Block &Block);
   ir::Block lowerBody(const ast::Function &Function);
 
-  const SemanticInfo &Info;
+  const SemanticInfo *Info;
   ir::Module Program;
   // The index of each function in Program. A C function gets its index at its
   // first call.
@@ -53,7 +53,7 @@ std::size_t Lowerer::findFunction(llvm::StringRef Name) {
   auto [Entry, IsNew] =
       FunctionIndexes.try_emplace(Name, Program.Functions.size());
   if (IsNew) {
-    const CFunction &Function = Info.CDeclarations.Functions.at(Name);
+    const CFunction &Function = Info->CDeclarations.Functions.at(Name);
     Program.Functions.push_back({
         .Name = Function.Symbol,
         .Type = Function.Type,
@@ -98,20 +98,20 @@ ir::Block Lowerer::lowerBody(const ast::Function &Function) {
   for (const ast::Statement &Statement : Function.Body) {
     if (const auto *Call = std::get_if<ast::Call>(&Statement)) {
       lowerCall(*Call, Result);
-      continue;
+    } else if (const auto *Return =
+                   std::get_if<ast::ReturnStatement>(&Statement)) {
+      if (Return->Value)
+        Result.Terminator.Result = lowerExpression(*Return->Value, Result);
+      // The statements after the first return never run, so they give no IR.
+      break;
     }
-    const auto &Return = std::get<ast::ReturnStatement>(Statement);
-    if (Return.Value)
-      Result.Terminator.Result = lowerExpression(*Return.Value, Result);
-    // The statements after the first return never run, so they give no IR.
-    break;
   }
   return Result;
 }
 
 ir::Module Lowerer::lowerFile(const ast::File &Tree) {
   for (const auto &[Function, FunctionInfo] :
-       llvm::zip_equal(Tree.Functions, Info.Functions)) {
+       llvm::zip_equal(Tree.Functions, Info->Functions)) {
     llvm::StringRef Name = Function.FunctionName.Text;
     FunctionIndexes.try_emplace(Name, Program.Functions.size());
     Program.Functions.push_back({

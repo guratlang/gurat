@@ -37,8 +37,12 @@ public:
   void stopForwarding();
 
 private:
-  static constexpr std::array<int, 4> Signals = {SIGHUP, SIGINT, SIGQUIT,
-                                                 SIGTERM};
+  static constexpr std::array<int, 4> Signals = {
+      SIGHUP,
+      SIGINT,
+      SIGQUIT,
+      SIGTERM,
+  };
   // The settings before this object, in the order of Signals.
   std::array<struct sigaction, Signals.size()> OldActions = {};
 };

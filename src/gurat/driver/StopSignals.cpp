@@ -6,7 +6,6 @@
 
 // NOLINTNEXTLINE(modernize-deprecated-headers): see StopSignals.h
 #include <signal.h>
-#include <sys/types.h>
 
 using namespace gurat;
 
@@ -18,6 +17,7 @@ volatile sig_atomic_t ReceivedSignal = 0;
 volatile sig_atomic_t ForwardProcess = 0;
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
+// NOLINTNEXTLINE(misc-include-cleaner): <signal.h> gives siginfo_t
 void holdBack(int Signal, siginfo_t *Info, void * /*Context*/) {
   ReceivedSignal = Signal;
   // The terminal sends its signals from the kernel, and the program gets them
@@ -48,8 +48,11 @@ StopSignals::~StopSignals() {
   for (const auto &[Signal, OldAction] : llvm::zip_equal(Signals, OldActions))
     ::sigaction(Signal, &OldAction, nullptr);
   if (ReceivedSignal != 0)
-    ::raise(ReceivedSignal);
+    static_cast<void>(::raise(ReceivedSignal));
 }
+
+// NOLINTBEGIN(readability-convert-member-functions-to-static): the signal
+// handler needs global variables, but only the owner of the object can use them
 
 int StopSignals::received() const { return ReceivedSignal; }
 
@@ -63,3 +66,5 @@ void StopSignals::startForwarding(pid_t Process) {
 }
 
 void StopSignals::stopForwarding() { ForwardProcess = 0; }
+
+// NOLINTEND(readability-convert-member-functions-to-static)

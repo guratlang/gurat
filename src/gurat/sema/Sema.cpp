@@ -176,6 +176,7 @@ std::optional<Analyzer::Callee> Analyzer::findFunction(const ast::Name &Name) {
 std::optional<Type> Analyzer::checkCall(const ast::Call &Call) {
   std::optional<Callee> Function = findFunction(Call.Callee);
   std::vector<std::optional<Type>> Arguments;
+  Arguments.reserve(Call.Arguments.size());
   for (const ast::Expression &Argument : Call.Arguments)
     Arguments.push_back(checkValue(Argument));
   if (!Function)
@@ -266,10 +267,12 @@ void Analyzer::checkReturn(const ast::ReturnStatement &Return,
              "value");
     return;
   }
-  if (ReturnType && !Return.Value)
+  if (!ReturnType)
+    return;
+  if (!Return.Value)
     report(Return.Range, "this `return` needs a value of type `i32`",
            "write the value on the same line, for example `return 0`");
-  if (ReturnType && Actual && !isConvertible(*Actual, *ReturnType))
+  else if (Actual && !isConvertible(*Actual, *ReturnType))
     reportWrongType(Return.Value->Range, *Actual, *ReturnType,
                     "return a whole number, for example `return 0`");
 }

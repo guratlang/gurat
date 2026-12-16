@@ -81,9 +81,10 @@ M1 accepts only the language that the hello program and its error need. Each oth
   - `fn <name>() { ... }` and `fn <name>() -> i32 { ... }`. M1 functions have no parameters.
 - Statements: a call statement (`name(arguments)`), and `return <expression>` or `return` alone.
 - Expressions: integer literals (decimal), string literals, and calls.
+- The arguments of a call can be on more than one line. A `,` can also come after the last argument, so that the `)` can be on its own line (Go rule).
 - String literal escapes in M1: `\n`, `\t`, `\\`, `\"`. Other escapes are decided in M2.
 - Types in M1: `i32`, the string literal type, and `cstr` (a C string pointer, only from C import). An integer literal has the type `i32` (R2.3).
-- A call statement can drop the result of a C function (the approved hello sample does this). The rule for the results of Gurat functions is decided in the M2 spec.
+- A call statement can drop the result of a C function (the approved hello sample does this). The rule for the results of Gurat functions is decided in the M2 spec. Until then, a call statement that drops the result of a Gurat function gives the "not supported yet" error.
 - `main` must exist. `main` with `-> i32` returns the exit code. `main` with no return type exits with 0.
 - Comments are not in M1. They come in M2.
 
@@ -93,7 +94,10 @@ M1 accepts only the language that the hello program and its error need. Each oth
 - M1 imports function declarations only: the name, the parameter types, the return type, and if the function is variadic. The importer keeps a list of the other names in the header. A use of such a name gives the "not supported yet" error, which names the kind of C declaration (for example "C macro `EOF` cannot be imported yet"). A name that is not in the header at all gives E0001.
 - Type mapping in M1: `int` becomes `i32`; `const char *` and `char *` become `cstr`; `void` return becomes no result. A function that uses another type is not imported. A use of it gives the "not supported yet" error.
 - A string literal converts to `cstr` with no copy, because each literal has a hidden zero byte (R2.4).
-- Imported C names go into the file scope with no prefix (as in the approved hello sample).
+- Imported C names go into the file scope with no prefix (as in the approved hello sample). A Gurat function with the same name as an imported C function is an error. A C name that M1 cannot import is not in the file scope, so a Gurat function can have the same name.
+- `int`, `char *` and `const char *` also count when the header gives them an other name with `typedef`. An argument after the parameters of a variadic function can be an `i32`, a `cstr` or a string literal.
+- A function with its code in the header (for example `static inline`) cannot be imported in M1, because no C library has it.
+- Each header is read alone, so one import does not change an other import.
 - Header search paths: for `native`, the system C headers that the Clang driver finds; for `mps2-an386`, the picolibc headers. The Clang resource headers (for example `stddef.h`) come from the LLVM 23 installation in M1.
 
 ### Compiler stages (R7.3)
@@ -119,7 +123,7 @@ M1 accepts only the language that the hello program and its error need. Each oth
 ### Command line
 
 - `gurat build <file.gur> [-o <path>] [--target <name>]`. The default output name is the input name with no extension (`native`) or with `.elf` (`mps2-an386`), in the current folder.
-- `gurat run <file.gur> [--target <name>]` builds into a temporary folder and runs the program. For `native` it runs the file directly. For `mps2-an386` it runs QEMU with the M0 run command, so that the program output comes on stdout. `gurat run` forwards stdout and stderr of the program and exits with its exit code.
+- `gurat run <file.gur> [--target <name>]` builds into a temporary folder and runs the program. For `native` it runs the file directly. For `mps2-an386` it runs QEMU with the M0 run command, so that the program output comes on stdout. `gurat run` forwards stdout and stderr of the program and exits with its exit code. When Ctrl-C or an other signal stops the program, `gurat run` removes its temporary folder and stops with the same signal.
 - When `qemu-system-arm` is not found, `gurat run` writes an error with a `help:` line that names the package for Arch Linux and Ubuntu, and exits with 2.
 - Exit codes are the M0 codes: 0 = success, 1 = the input has errors, 2 = wrong command line or a set-up problem, 3 = internal compiler error. For `gurat run`, a successful build gives the program's own exit code, so a program that exits with 1, 2 or 3 looks the same as a failed build. This is the same as `go run`. A script that must know the difference uses `gurat build` first.
 - Build modes (`debug`, `release`, `release-fast`) are M3. M1 builds with LLVM optimization level 2 for both Gurat and the C reference, so that the comparison is fair.

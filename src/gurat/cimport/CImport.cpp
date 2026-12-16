@@ -12,6 +12,7 @@
 #include "clang/AST/Mangle.h"
 #include "clang/AST/Type.h"
 #include "clang/Basic/Diagnostic.h"
+#include "clang/Basic/DiagnosticOptions.h"
 #include "clang/Basic/SourceManager.h"
 #include "clang/Basic/Specifiers.h"
 #include "clang/Driver/CreateInvocationFromArgs.h"
@@ -25,6 +26,7 @@
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/Casting.h"
 #include "llvm/Support/MemoryBuffer.h"
+#include "llvm/Support/VirtualFileSystem.h"
 
 #include <expected>
 #include <memory>
@@ -116,7 +118,7 @@ llvm::StringRef describeKind(const clang::NamedDecl &Declaration) {
 class DeclarationReader : public clang::ASTConsumer {
 public:
   DeclarationReader(CHeader &Header, clang::Preprocessor &Preprocessor)
-      : Result(Header), Macros(Preprocessor) {}
+      : Result(&Header), Macros(&Preprocessor) {}
 
   void HandleTranslationUnit(clang::ASTContext &Context) override {
     clang::ASTNameGenerator SymbolNames(Context);
@@ -155,18 +157,22 @@ private:
                     clang::ASTNameGenerator &SymbolNames) {
     auto Type = importSignature(Function);
     if (Type)
-      Result.Functions.try_emplace(Function.getName(),
-                                   CFunction{
-                                       .Symbol = SymbolNames.getName(&Function),
-                                       .Type = std::move(*Type),
-                                   });
+      Result->Functions.try_emplace(
+          Function.getName(), CFunction{
+                                  .Symbol = SymbolNames.getName(&Function),
+                                  .Type = std::move(*Type),
+                              });
     else
       addUnsupportedName(Function.getName(), "function", Type.error());
   }
 
   void readMacros(const clang::SourceManager &Sources) {
-    for (const auto &Macro : Macros.macros()) {
-      const clang::MacroInfo *Info = Macros.getMacroInfo(Macro.first);
+    for (const auto &Macro : Macros->macros()) {
+      // The last `#define` or `#undef` of the macro.
+      const clang::MacroDirective *Directive = Macro.second.getLatest();
+      if (Directive == nullptr || !Directive->isDefined())
+        continue;
+      const clang::MacroInfo *Info = Directive->getMacroInfo();
       // Clang itself defines macros such as `linux`.
       if (Info != nullptr && !Info->isBuiltinMacro() &&
           !Sources.isWrittenInBuiltinFile(Info->getDefinitionLoc()))
@@ -177,29 +183,30 @@ private:
   // The first declaration of a name wins.
   void addUnsupportedName(llvm::StringRef Name, llvm::StringRef Kind,
                           llvm::StringRef Help) {
-    if (!Result.Functions.contains(Name))
-      Result.UnsupportedNames.try_emplace(
+    if (!Result->Functions.contains(Name))
+      Result->UnsupportedNames.try_emplace(
           Name, UnsupportedCName{.Kind = Kind.str(), .Help = Help.str()});
   }
 
-  CHeader &Result;
-  clang::Preprocessor &Macros;
+  CHeader *Result;
+  clang::Preprocessor *Macros;
   std::vector<const clang::TagDecl *> Tags;
 };
 
 class ReadHeaderAction : public clang::ASTFrontendAction {
 public:
-  explicit ReadHeaderAction(CHeader &Header) : Result(Header) {}
+  explicit ReadHeaderAction(CHeader &Header) : Result(&Header) {}
 
+protected:
   std::unique_ptr<clang::ASTConsumer>
   CreateASTConsumer(clang::CompilerInstance &Compiler,
                     llvm::StringRef /*FileName*/) override {
-    return std::make_unique<DeclarationReader>(Result,
+    return std::make_unique<DeclarationReader>(*Result,
                                                Compiler.getPreprocessor());
   }
 
 private:
-  CHeader &Result;
+  CHeader *Result;
 };
 
 // Keeps the first error and ignores all other messages.
@@ -208,22 +215,26 @@ public:
   void HandleDiagnostic(clang::DiagnosticsEngine::Level Level,
                         const clang::Diagnostic &Info) override {
     clang::DiagnosticConsumer::HandleDiagnostic(Level, Info);
-    if (Level < clang::DiagnosticsEngine::Error || Error)
+    if (Level < clang::DiagnosticsEngine::Error || First)
       return;
-    Error = CHeaderError();
+    First = CHeaderError();
     if (Info.hasSourceManager()) {
       // The main file only includes the header, so it has no other errors.
-      Error->IsNotFound =
+      First->IsNotFound =
           Info.getSourceManager().isInMainFile(Info.getLocation());
-      Error->Message =
+      First->Message =
           Info.getLocation().printToString(Info.getSourceManager()) + ": ";
     }
     llvm::SmallString<128> Text;
     Info.FormatDiagnostic(Text);
-    Error->Message += Text;
+    First->Message += Text;
   }
 
-  std::optional<CHeaderError> Error;
+  // The first error, or no value when there was none.
+  [[nodiscard]] const std::optional<CHeaderError> &get() const { return First; }
+
+private:
+  std::optional<CHeaderError> First;
 };
 
 } // namespace
@@ -253,7 +264,7 @@ gurat::readCHeader(llvm::StringRef Header) {
     ReadHeaderAction Action(Result);
     Compiler.ExecuteAction(Action);
   }
-  if (Errors.Error)
-    return std::unexpected(std::move(*Errors.Error));
+  if (Errors.get())
+    return std::unexpected(*Errors.get());
   return Result;
 }
