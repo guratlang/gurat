@@ -1,2 +1,7 @@
 error: this `return` needs a value of type `i32`
  --> main.gur:2:5
+  |
+2 |     return
+  |     ^^^^^^
+  |
+help: write the value on the same line, for example `return 0`

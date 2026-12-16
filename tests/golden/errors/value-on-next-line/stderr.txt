@@ -1,2 +1,7 @@
 error: expected a statement or `}`
  --> main.gur:3:9
+  |
+3 |         7
+  |         ^
+  |
+help: to return this value, write `return 7` on one line

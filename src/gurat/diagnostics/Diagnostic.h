@@ -6,10 +6,12 @@
 #ifndef GURAT_DIAGNOSTICS_DIAGNOSTIC_H
 #define GURAT_DIAGNOSTICS_DIAGNOSTIC_H
 
+#include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 
 namespace gurat {
@@ -23,14 +25,18 @@ struct SourceRange {
 
 /// One error in the source code of the user.
 struct Diagnostic {
-  SourceRange Range;
+  /// No value when the error is about the full file.
+  std::optional<SourceRange> Range;
   std::string Message;
+  /// What the user can do next.
+  std::string Help;
 };
 
-/// Write an error with the file, the line and the column where it starts.
-/// Text is the full source text of the file.
-void printDiagnostic(llvm::raw_ostream &OS, llvm::StringRef FilePath,
-                     llvm::StringRef Text, const Diagnostic &Diag);
+/// Write errors, each with its position, the source line, a mark below the
+/// range and a help line. Text is the full source text of the file.
+void printDiagnostics(llvm::raw_ostream &OS, llvm::StringRef FilePath,
+                      llvm::StringRef Text,
+                      llvm::ArrayRef<Diagnostic> Diagnostics);
 
 } // namespace gurat
 

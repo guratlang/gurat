@@ -1,2 +1,0 @@
-error: expected `(`
- --> main.gur:1:9

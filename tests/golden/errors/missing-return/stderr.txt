@@ -1,2 +1,7 @@
 error: the function `main` returns `i32`, but it has no `return`
  --> main.gur:2:1
+  |
+2 | }
+  | ^
+  |
+help: add a `return` with a value before this `}`, for example `return 0`

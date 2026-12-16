@@ -1,0 +1,7 @@
+error: expected `{`
+ --> main.gur:1:17
+  |
+1 | fn main() -> i32
+  |                 ^
+  |
+help: a function starts with one line, for example `fn main() -> i32 {`

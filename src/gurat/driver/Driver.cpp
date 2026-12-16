@@ -133,15 +133,14 @@ std::expected<ir::Module, int> compileToIr(const CommandLine &Command,
                                            llvm::StringRef Text) {
   auto Tree = parse(Text);
   if (!Tree) {
-    printDiagnostic(llvm::errs(), Command.InputPath, Text, Tree.error());
+    printDiagnostics(llvm::errs(), Command.InputPath, Text, Tree.error());
     return std::unexpected(ExitInputError);
   }
   if (Command.Dump == DumpStage::Ast)
     ast::dump(llvm::outs(), *Tree);
   auto Info = analyze(*Tree);
   if (!Info) {
-    for (const Diagnostic &Diag : Info.error())
-      printDiagnostic(llvm::errs(), Command.InputPath, Text, Diag);
+    printDiagnostics(llvm::errs(), Command.InputPath, Text, Info.error());
     return std::unexpected(ExitInputError);
   }
   return lower(*Tree, *Info);

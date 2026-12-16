@@ -1,2 +1,3 @@
 error: there is no function `main`
- --> empty.gur:1:1
+ --> empty.gur
+help: a program starts at `main`: add `fn main() { }`

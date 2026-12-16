@@ -1,2 +1,0 @@
-error: expected a new line
- --> main.gur:2:13

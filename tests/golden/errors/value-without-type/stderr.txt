@@ -1,2 +1,7 @@
 error: this `return` has a value, but the function has no return type
  --> main.gur:2:12
+  |
+2 |     return 7
+  |            ^
+  |
+help: add the return type `-> i32` before the `{`, or remove the value

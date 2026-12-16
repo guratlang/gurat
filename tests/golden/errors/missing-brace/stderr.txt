@@ -1,2 +1,7 @@
-error: expected a statement or `}`
- --> main.gur:3:1
+error: this `{` has no matching `}`
+ --> main.gur:1:18
+  |
+1 | fn main() -> i32 {
+  |                  ^
+  |
+help: add a `}` at the end of the function `main`

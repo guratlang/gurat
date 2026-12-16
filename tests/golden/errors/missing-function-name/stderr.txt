@@ -1,0 +1,7 @@
+error: expected a function name
+ --> main.gur:1:3
+  |
+1 | fn  
+  |   ^
+  |
+help: a function starts with one line, for example `fn main() -> i32 {`
