@@ -8,12 +8,12 @@
 #include "gurat/syntax/Lexer.h"
 #include "gurat/syntax/Token.h"
 
-#include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ADT/StringSwitch.h"
 #include "llvm/ADT/Twine.h"
 #include "llvm/Support/FormatVariadic.h"
+#include "llvm/Support/Regex.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -47,16 +47,13 @@ Diagnostic makeNotSupportedError(SourceRange Range,
   };
 }
 
-llvm::StringRef makeCharacterHelp(std::uint32_t Value) {
-  switch (Value) {
-  case 0x00A0: // No-break space
+llvm::StringRef makeCharacterHelp(std::uint32_t Value, std::size_t Position) {
+  if (Value == 0x00A0) // No-break space
     return "replace this character with a normal space";
-  case 0xFEFF: // Byte order mark
+  if (Value == 0xFEFF && Position == 0) // Byte order mark
     return "save the file as UTF-8 without a byte order mark";
-  default:
-    return "replace or remove this character: Gurat code has only the "
-           "characters of an English keyboard";
-  }
+  return "replace or remove this character: Gurat code has only the "
+         "characters of an English keyboard";
 }
 
 // The error for a character that is not printable ASCII. The message has the
@@ -72,7 +69,7 @@ Diagnostic makeCharacterError(const Token &Character) {
   return {
       .Range = Character.Range,
       .Message = llvm::formatv("unexpected character U+{0:X-4}", *Value).str(),
-      .Help = makeCharacterHelp(*Value).str(),
+      .Help = makeCharacterHelp(*Value, Character.Range.Begin).str(),
   };
 }
 
@@ -94,10 +91,12 @@ bool isPlannedKeyword(const Token &Word) {
 
 // True for a fraction, or a number with an exponent, a base or separators.
 bool isPlannedNumber(llvm::StringRef Text) {
-  if (Text.consume_front("0x"))
-    return !Text.empty() && llvm::all_of(Text, llvm::isHexDigit);
-  return llvm::isDigit(Text.back()) && !Text.contains("..") &&
-         Text.find_first_not_of("0123456789._e") == llvm::StringRef::npos;
+  return llvm::Regex("^([0-9](_?[0-9])*([.][0-9](_?[0-9])*)?"
+                     "([eE][+-]?[0-9](_?[0-9])*)?"
+                     "|0[xX][0-9a-fA-F](_?[0-9a-fA-F])*"
+                     "|0[oO][0-7](_?[0-7])*"
+                     "|0[bB][01](_?[01])*)$")
+      .match(Text);
 }
 
 bool isPlannedOperator(const Token &Operator) {
@@ -121,7 +120,8 @@ public:
 
 private:
   std::expected<ast::Function, Diagnostic> parseFunction();
-  std::expected<ast::ReturnStatement, Diagnostic> parseReturn();
+  std::expected<ast::ReturnStatement, Diagnostic>
+  parseReturn(const ast::Function &Function);
   std::expected<ast::IntegerLiteral, Diagnostic> parseInteger();
 
   // Go to the next token and return the one before it.
@@ -138,10 +138,17 @@ private:
   // the end of the file.
   std::expected<void, Diagnostic> expectStatementEnd();
 
+  // True when Current is a directive, for example `#run`.
+  [[nodiscard]] bool isAtDirective() const;
+
+  // True when Current is the sign in a number such as `1e-5`.
+  [[nodiscard]] bool isAtExponentSign(const Token &Number) const;
+
   // The errors for a Current token that is not correct at its position.
   [[nodiscard]] Diagnostic makeExpectedError(llvm::StringRef What,
                                              llvm::StringRef Help) const;
   [[nodiscard]] Diagnostic makeDeclarationError() const;
+  [[nodiscard]] std::string makeStatementEndHelp() const;
   [[nodiscard]] Diagnostic
   makeStatementError(const ast::Function &Function) const;
 
@@ -154,11 +161,23 @@ private:
 
 } // namespace
 
+bool Parser::isAtDirective() const {
+  llvm::StringRef After = Source.substr(Current.Range.End);
+  return isOneOf(Current, "#") && !After.empty() &&
+         llvm::isAlpha(After.front());
+}
+
+bool Parser::isAtExponentSign(const Token &Number) const {
+  llvm::StringRef Text = Source.slice(Number.Range.Begin, PreviousEnd);
+  return isOneOf(Current, "+-") && Text.ends_with_insensitive("e") &&
+         !Text.starts_with_insensitive("0x");
+}
+
 Diagnostic Parser::makeExpectedError(llvm::StringRef What,
                                      llvm::StringRef Help) const {
   if (Current.Kind == TokenKind::Comment)
     return makeNotSupportedError(Current.Range, "comments are");
-  if (isOneOf(Current, "#"))
+  if (isAtDirective())
     return makeNotSupportedError(Current.Range, "directives are");
   if (Current.Kind == TokenKind::Unknown && !llvm::isPrint(Current.Text[0]))
     return makeCharacterError(Current);
@@ -200,7 +219,7 @@ Diagnostic Parser::makeStatementError(const ast::Function &Function) const {
   }
   if (Current.Kind == TokenKind::KeywordFn)
     return makeExpectedError(What, makeMissingBraceHelp(Function));
-  if (Current.Kind == TokenKind::IntegerLiteral)
+  if (Current.Kind == TokenKind::IntegerLiteral && Function.ReturnType)
     return makeExpectedError(What, "to return this value, write `return " +
                                        Current.Text.str() + "` on one line");
   return makeExpectedError(What,
@@ -215,18 +234,31 @@ Parser::expect(TokenKind Kind, llvm::StringRef What, llvm::StringRef Help) {
   return advance();
 }
 
+// The help for text between a statement and the end of its line. To follow the
+// help must not remove correct code.
+std::string Parser::makeStatementEndHelp() const {
+  if (Current.Kind == TokenKind::KeywordFn ||
+      Current.Kind == TokenKind::KeywordReturn ||
+      Current.Kind == TokenKind::Identifier)
+    return "start each statement and each function on a new line";
+  llvm::StringRef After = Source.substr(Current.Range.End).ltrim(" \t\r");
+  if (Current.Text == ";" && !After.empty() && After.front() != '\n' &&
+      After.front() != '}')
+    return "replace the `;` with a new line";
+  if (Current.Kind == TokenKind::IntegerLiteral ||
+      Current.Kind == TokenKind::RightParen || isOneOf(Current, ";,"))
+    return "remove the `" + Current.Text.str() +
+           "`: a new line ends a statement";
+  return "remove the text after the statement: a new line ends a statement";
+}
+
 std::expected<void, Diagnostic> Parser::expectStatementEnd() {
   if (Current.Kind == TokenKind::RightBrace ||
       Current.Kind == TokenKind::EndOfFile)
     return {};
-  bool StartsStatement = Current.Kind == TokenKind::KeywordFn ||
-                         Current.Kind == TokenKind::KeywordReturn ||
-                         isPlannedKeyword(Current);
-  std::string Help =
-      StartsStatement ? "start each statement and each function on a new line"
-                      : "remove the `" + Current.Text.str() +
-                            "`: a new line ends a statement";
-  if (auto End = expect(TokenKind::StatementEnd, "a new line", Help); !End)
+  if (auto End =
+          expect(TokenKind::StatementEnd, "a new line", makeStatementEndHelp());
+      !End)
     return std::unexpected(End.error());
   return {};
 }
@@ -236,7 +268,8 @@ std::expected<ast::IntegerLiteral, Diagnostic> Parser::parseInteger() {
   // A later version has more forms of numbers, for example `0x2A` and `7.5`.
   while (Current.Range.Begin == PreviousEnd &&
          (Current.Kind == TokenKind::Identifier ||
-          Current.Kind == TokenKind::IntegerLiteral || isOneOf(Current, ".")))
+          Current.Kind == TokenKind::IntegerLiteral || isOneOf(Current, ".") ||
+          isAtExponentSign(Literal)))
     advance();
   if (PreviousEnd != Literal.Range.End) {
     SourceRange Range = {.Begin = Literal.Range.Begin, .End = PreviousEnd};
@@ -260,7 +293,8 @@ std::expected<ast::IntegerLiteral, Diagnostic> Parser::parseInteger() {
   return Number;
 }
 
-std::expected<ast::ReturnStatement, Diagnostic> Parser::parseReturn() {
+std::expected<ast::ReturnStatement, Diagnostic>
+Parser::parseReturn(const ast::Function &Function) {
   ast::ReturnStatement Return = {
       .Range = advance().Range,
       .Value = std::nullopt,
@@ -281,7 +315,10 @@ std::expected<ast::ReturnStatement, Diagnostic> Parser::parseReturn() {
              Current.Kind != TokenKind::EndOfFile && Current.Text != ";") {
     return std::unexpected(makeExpectedError(
         "a value or a new line",
-        "write a whole number after `return`, for example `return 0`"));
+        Function.ReturnType
+            ? "write a whole number after `return`, for example `return 0`"
+            : "remove the text after `return`: the function `" +
+                  Function.FunctionName.Text.str() + "` has no return type"));
   }
   if (auto End = expectStatementEnd(); !End)
     return std::unexpected(End.error());
@@ -329,7 +366,7 @@ std::expected<ast::Function, Diagnostic> Parser::parseFunction() {
   if (!BodyBegin)
     return std::unexpected(BodyBegin.error());
   while (Current.Kind == TokenKind::KeywordReturn) {
-    auto Return = parseReturn();
+    auto Return = parseReturn(Function);
     if (!Return)
       return std::unexpected(Return.error());
     Function.Body.push_back(*Return);

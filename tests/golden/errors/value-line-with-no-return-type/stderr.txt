@@ -1,0 +1,7 @@
+error: expected a statement or `}`
+ --> main.gur:2:5
+  |
+2 |     7
+  |     ^
+  |
+help: a function can have only `return` statements in this version of Gurat

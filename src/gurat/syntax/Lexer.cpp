@@ -79,8 +79,13 @@ Token Lexer::next() {
   }
   if (Rest.starts_with("->"))
     return make(TokenKind::Arrow, 2);
-  if (Rest.starts_with("//"))
-    return make(TokenKind::Comment, Rest.split('\n').first.rtrim('\r').size());
+  if (Rest.starts_with("//") || Rest.starts_with("/*")) {
+    llvm::StringRef Line = Rest.split('\n').first.rtrim('\r');
+    std::size_t End = Line.find("*/", 2);
+    if (Rest[1] == '/' || End == llvm::StringRef::npos)
+      return make(TokenKind::Comment, Line.size());
+    return make(TokenKind::Comment, End + 2);
+  }
   switch (Rest.front()) {
   case '\n':
     return make(TokenKind::StatementEnd, 1);
