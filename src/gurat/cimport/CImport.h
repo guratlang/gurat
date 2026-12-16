@@ -4,6 +4,7 @@
 #define GURAT_CIMPORT_CIMPORT_H
 
 #include "gurat/ir/Type.h"
+#include "gurat/target/Target.h"
 
 #include "llvm/ADT/StringMap.h"
 #include "llvm/ADT/StringRef.h"
@@ -44,9 +45,10 @@ struct CHeaderError {
   std::string Message;
 };
 
-/// Read a C header of this machine with the Clang libraries. Header is the name
+/// Read a C header of a target with the Clang libraries. Header is the name
 /// between `<` and `>` in C.
-std::expected<CHeader, CHeaderError> readCHeader(llvm::StringRef Header);
+std::expected<CHeader, CHeaderError> readCHeader(llvm::StringRef Header,
+                                                 Target BuildTarget);
 
 } // namespace gurat
 

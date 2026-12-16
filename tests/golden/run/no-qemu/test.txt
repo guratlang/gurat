@@ -1,0 +1,3 @@
+args: run main.gur
+targets: mps2-an386
+env: PATH=/no/such/folder

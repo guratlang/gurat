@@ -1,0 +1,4 @@
+import c "sys/epoll.h"
+
+fn main() {
+}

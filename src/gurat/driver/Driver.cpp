@@ -14,6 +14,7 @@
 #include "gurat/sema/Sema.h"
 #include "gurat/syntax/Ast.h"
 #include "gurat/syntax/Parser.h"
+#include "gurat/target/Target.h"
 
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/SmallString.h"
@@ -29,6 +30,7 @@
 
 #include <cerrno>
 #include <expected>
+#include <fcntl.h>
 #include <optional>
 #include <string>
 // POSIX gives strsignal only in this header, not in <cstring>.
@@ -36,7 +38,9 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <system_error>
+#include <unistd.h>
 #include <utility>
+#include <vector>
 
 using namespace gurat;
 
@@ -56,11 +60,17 @@ constexpr llvm::StringLiteral UsageText =
     "  run <file.gur>    Build a Gurat program and run it.\n"
     "\n"
     "Options for build and run:\n"
-    "  --target <name>   Build for this target. The default is 'native'.\n"
+    "  --target <name>   Build for this target. The default is 'native', which "
+    "is\n"
+    "                    this machine. 'mps2-an386' is a Cortex-M4 board in "
+    "QEMU.\n"
     "\n"
     "Options for build:\n"
-    "  -o <path>         Write the executable file to this path. The default\n"
-    "                    is the name of the source file with no extension.\n"
+    "  -o <path>         Write the executable file to this path. The default "
+    "is\n"
+    "                    the name of the source file with no extension, or "
+    "with\n"
+    "                    '.elf' for 'mps2-an386'.\n"
     "\n"
     "Options:\n"
     "  --help            Show this help text.\n"
@@ -139,7 +149,7 @@ std::expected<ir::Module, int> compileToIr(const CommandLine &Command,
   }
   if (Command.Dump == DumpStage::Ast)
     ast::dump(llvm::outs(), *Tree);
-  auto Info = analyze(*Tree);
+  auto Info = analyze(*Tree, Command.BuildTarget);
   if (!Info) {
     printDiagnostics(llvm::errs(), Command.InputPath, Text, Info.error());
     return std::unexpected(ExitInputError);
@@ -149,16 +159,18 @@ std::expected<ir::Module, int> compileToIr(const CommandLine &Command,
 
 // Write the program to ProgramPath. The object file goes into Folder.
 std::expected<void, SetupError> makeProgram(const ir::Module &Program,
+                                            Target BuildTarget,
                                             const TemporaryFolder &Folder,
                                             llvm::StringRef ProgramPath,
                                             StopSignals &Signals) {
   std::string ObjectPath = Folder.file("program.o");
-  if (auto Written = writeObjectFile(Program, ObjectPath); !Written)
+  if (auto Written = writeObjectFile(Program, BuildTarget, ObjectPath);
+      !Written)
     return Written;
   // LLD has a signal handler that removes its output file. Then LLD cannot
   // complete its work and writes an error that has no meaning for the user.
   Signals.block();
-  auto Linked = linkProgram(ObjectPath, ProgramPath);
+  auto Linked = linkProgram(BuildTarget, ObjectPath, ProgramPath);
   Signals.unblock();
   return Linked;
 }
@@ -198,8 +210,12 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
                                              const TemporaryFolder &Folder,
                                              StopSignals &Signals) {
   std::string OutputPath = Command.OutputPath;
-  if (OutputPath.empty())
+  if (OutputPath.empty()) {
     OutputPath = path::stem(Command.InputPath).str();
+    // The programmers for boards use this extension.
+    if (Command.BuildTarget != Target::Native)
+      OutputPath += ".elf";
+  }
   if (fs::equivalent(Command.InputPath, OutputPath))
     return std::unexpected(SetupError{
         .Message = "the output file '" + OutputPath + "' is the source file",
@@ -211,11 +227,14 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
         .Help = "",
     });
   if (!isDevice(OutputPath))
-    return makeProgram(Program, Folder, OutputPath, Signals);
+    return makeProgram(Program, Command.BuildTarget, Folder, OutputPath,
+                       Signals);
   // LLD stops gurat when it cannot write to a device, so LLD writes a file and
   // gurat copies it.
   std::string ProgramPath = Folder.file("program");
-  if (auto Made = makeProgram(Program, Folder, ProgramPath, Signals); !Made)
+  if (auto Made = makeProgram(Program, Command.BuildTarget, Folder, ProgramPath,
+                              Signals);
+      !Made)
     return Made;
   if (std::error_code EC = fs::copy_file(ProgramPath, OutputPath))
     return std::unexpected(SetupError{
@@ -225,6 +244,72 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
   return {};
 }
 
+// The command that runs a program on a target.
+struct RunCommand {
+  std::string Executable;
+  // The first argument is the name of the executable.
+  std::vector<std::string> Arguments;
+  // An empty path means the null device. No value means the stdin of gurat.
+  std::optional<llvm::StringRef> Stdin;
+};
+
+std::expected<RunCommand, SetupError>
+makeRunCommand(Target BuildTarget, const std::string &ProgramPath) {
+  if (BuildTarget == Target::Native)
+    return RunCommand{
+        .Executable = ProgramPath,
+        .Arguments = {ProgramPath},
+        .Stdin = std::nullopt,
+    };
+  auto Emulator = llvm::sys::findProgramByName("qemu-system-arm");
+  if (!Emulator)
+    return std::unexpected(SetupError{
+        .Message = "cannot find 'qemu-system-arm', which runs the programs for "
+                   "'mps2-an386'",
+        .Help = "install it (Arch Linux: sudo pacman -S qemu-system-arm, "
+                "Ubuntu: sudo apt install qemu-system-arm)",
+    });
+  // cmake/CheckQemuRun.cmake has the same command for the C programs, and tells
+  // why it has these options.
+  return RunCommand{
+      .Executable = *Emulator,
+      .Arguments =
+          {
+              *Emulator,
+              "-M",
+              "mps2-an386",
+              "-display",
+              "none",
+              "-monitor",
+              "none",
+              "-chardev",
+              "stdio,id=out,mux=on",
+              "-serial",
+              "chardev:out",
+              "-semihosting-config",
+              "enable=on,target=native,chardev=out",
+              "-kernel",
+              ProgramPath,
+          },
+      // QEMU changes the settings of a terminal on stdin, and some keys then
+      // control QEMU.
+      .Stdin = "",
+  };
+}
+
+// QEMU makes its stdout non-blocking and does not set it back. The shell and
+// the next command use the same stdout, and they would lose output.
+void makeStdoutBlocking() {
+  // An error, for example for a closed stdout, has no effect on the result of
+  // the program.
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,bugprone-signed-bitwise):
+  // the POSIX interface
+  int Flags = ::fcntl(STDOUT_FILENO, F_GETFL);
+  if (Flags != -1)
+    ::fcntl(STDOUT_FILENO, F_SETFL, Flags & ~O_NONBLOCK);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg,bugprone-signed-bitwise)
+}
+
 // Build the program in Folder, run it and return its exit code. The exit code
 // has no meaning when Signals then has a signal.
 std::expected<int, SetupError> runProgram(const ir::Module &Program,
@@ -232,17 +317,31 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
                                           const TemporaryFolder &Folder,
                                           StopSignals &Signals) {
   std::string ProgramPath = Folder.file(path::stem(Command.InputPath));
-  if (auto Made = makeProgram(Program, Folder, ProgramPath, Signals); !Made)
+  if (auto Made = makeProgram(Program, Command.BuildTarget, Folder, ProgramPath,
+                              Signals);
+      !Made)
     return std::unexpected(Made.error());
   if (Signals.hasSignal())
     return ExitInputError;
+  auto Run = makeRunCommand(Command.BuildTarget, ProgramPath);
+  if (!Run)
+    return std::unexpected(Run.error());
+  std::vector<llvm::StringRef> Arguments(Run->Arguments.begin(),
+                                         Run->Arguments.end());
   std::string Message;
   bool CannotStart = false;
+  // QEMU also has handlers for the signals that gurat ignores.
+  bool IsEmulated = Command.BuildTarget != Target::Native;
+  if (IsEmulated)
+    Signals.blockIgnored();
   // ExecuteAndWait cannot tell the exit codes 126 and 127 of the program from
   // a program that did not start, so gurat waits for the program itself.
   llvm::sys::ProcessInfo Process = llvm::sys::ExecuteNoWait(
-      ProgramPath, {ProgramPath}, /*Env=*/std::nullopt, /*Redirects=*/{},
+      Run->Executable, Arguments, /*Env=*/std::nullopt,
+      /*Redirects=*/{Run->Stdin, std::nullopt, std::nullopt},
       /*MemoryLimit=*/0, &Message, &CannotStart);
+  if (IsEmulated)
+    Signals.unblock();
   if (CannotStart)
     return std::unexpected(SetupError{
         .Message = "cannot run the program: " + Message,
@@ -259,6 +358,8 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
         .Help = "",
     });
   Signals.stopForwarding();
+  if (IsEmulated)
+    makeStdoutBlocking();
   // NOLINTBEGIN(misc-include-cleaner): glibc also has the status macros in
   // <stdlib.h>, and the check finds only that header.
   // A signal stopped the program, so there is no exit code.
@@ -272,7 +373,10 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
     llvm::errs() << "error: the program stopped: " << Reason << "\n";
     return ExitInputError;
   }
-  Signals.forget();
+  // A program can handle a signal and continue. But QEMU exits with 0 after a
+  // signal from the user, and the program on the board does not get the signal.
+  if (!IsEmulated)
+    Signals.forget();
   return WEXITSTATUS(Status);
   // NOLINTEND(misc-include-cleaner)
 }
@@ -293,6 +397,8 @@ int buildOrRun(const CommandLine &Command) {
         .Message = pathError("read", Command.InputPath, Source.getError()),
         .Help = "",
     });
+  if (auto Found = checkTargetLibraries(Command.BuildTarget); !Found)
+    return fail(Found.error());
   auto Program = compileToIr(Command, (*Source)->getBuffer());
   if (!Program)
     return Program.error();
@@ -304,7 +410,8 @@ int buildOrRun(const CommandLine &Command) {
     ir::dump(llvm::outs(), *Program);
     return ExitSuccess;
   case DumpStage::LlvmIr:
-    if (auto Dumped = dumpLlvmIr(llvm::outs(), *Program); !Dumped)
+    if (auto Dumped = dumpLlvmIr(llvm::outs(), *Program, Command.BuildTarget);
+        !Dumped)
       return fail(Dumped.error());
     return ExitSuccess;
   case DumpStage::None:

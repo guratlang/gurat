@@ -40,6 +40,11 @@ endif()
 if(GURAT_SANITIZE)
   # The vptr check needs RTTI, so it is off. A sanitizer error stops the
   # program, so that a test cannot pass after an error.
+  #
+  # The LLVM packages have no sanitizer code, but they share LLVM templates
+  # with gurat. LLVM marks some free memory as poisoned in only one of the two
+  # parts, and then LLD gives a false error. So the asan test preset sets
+  # ASAN_OPTIONS=allow_user_poisoning=0. Set it also to run gurat yourself.
   set(_gurat_sanitize_flags
     -fsanitize=address,undefined
     -fno-sanitize=vptr

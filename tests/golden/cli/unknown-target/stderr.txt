@@ -1,2 +1,2 @@
 error: unknown target 'z80'
-help: the known target is 'native'
+help: the known targets are 'native' and 'mps2-an386'

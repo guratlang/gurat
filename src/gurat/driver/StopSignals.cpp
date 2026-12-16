@@ -84,6 +84,16 @@ void StopSignals::block() {
   ::pthread_sigmask(SIG_BLOCK, &Blocked, &OldMask);
 }
 
+void StopSignals::blockIgnored() {
+  // NOLINTNEXTLINE(misc-include-cleaner): <signal.h> gives sigset_t
+  sigset_t Blocked;
+  ::sigemptyset(&Blocked);
+  for (const auto &[Signal, OldAction] : llvm::zip_equal(Signals, OldActions))
+    if (OldAction.sa_handler == SIG_IGN)
+      ::sigaddset(&Blocked, Signal);
+  ::pthread_sigmask(SIG_BLOCK, &Blocked, &OldMask);
+}
+
 void StopSignals::unblock() {
   ::pthread_sigmask(SIG_SETMASK, &OldMask, /*oldmask=*/nullptr);
 }

@@ -46,13 +46,18 @@ public:
   void block();
   void unblock();
 
+  /// Block only the signals that gurat ignores, until unblock(). A program that
+  /// starts between the two calls does not get them, also when it has its own
+  /// signal handlers.
+  void blockIgnored();
+
 private:
   static constexpr std::array<int, 5> Signals = {
       SIGHUP, SIGINT, SIGPIPE, SIGQUIT, SIGTERM,
   };
   // The settings before this object, in the order of Signals.
   std::array<struct sigaction, Signals.size()> OldActions = {};
-  // The signals that the caller of block() blocked.
+  // The signals that were blocked before block() or blockIgnored().
   sigset_t OldMask = {};
 };
 

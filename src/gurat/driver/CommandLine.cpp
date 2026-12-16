@@ -3,6 +3,7 @@
 #include "gurat/driver/CommandLine.h"
 
 #include "gurat/diagnostics/SetupError.h"
+#include "gurat/target/Target.h"
 
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/StringRef.h"
@@ -14,8 +15,6 @@
 using namespace gurat;
 
 namespace {
-
-constexpr llvm::StringLiteral NativeTarget = "native";
 
 std::unexpected<SetupError> usageError(std::string Message) {
   return std::unexpected(SetupError{
@@ -70,13 +69,17 @@ parseBuildOptions(Action Kind, llvm::ArrayRef<const char *> Words) {
       if (Words.empty())
         return usageError("the option '" + Word.str() + "' needs a value");
       llvm::StringRef Value = Words.consume_front();
-      if (Word == "-o")
+      if (Word == "-o") {
         Result.OutputPath = Value.str();
-      else if (Value != NativeTarget)
+        continue;
+      }
+      auto NewTarget = findTarget(Value);
+      if (!NewTarget)
         return std::unexpected(SetupError{
             .Message = "unknown target '" + Value.str() + "'",
-            .Help = "the known target is 'native'",
+            .Help = "the known targets are 'native' and 'mps2-an386'",
         });
+      Result.BuildTarget = *NewTarget;
     } else if (Word.consume_front("--dump=")) {
       auto Stage = parseDumpStage(Word);
       if (!Stage)

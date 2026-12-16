@@ -83,7 +83,7 @@ jobs:
       - name: Build the Cortex-M libraries
         if: steps.cortex-m-libs.outputs.cache-hit != 'true'
         run: sh scripts/build-cortex-m-libs.sh build/cortex-m-libs
-      - name: Build and run the C programs in QEMU
+      - name: Build gurat and run the tests in QEMU
         run: cmake --workflow --preset cortex-m
 
   format:

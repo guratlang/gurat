@@ -1,0 +1,7 @@
+error: cannot find the C header `sys/epoll.h`
+ --> main.gur:1:10
+  |
+1 | import c "sys/epoll.h"
+  |          ^^^^^^^^^^^^^
+  |
+help: correct the name, or use a different header: `mps2-an386` has no operating system, so its C library has fewer headers

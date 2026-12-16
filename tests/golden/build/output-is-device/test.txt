@@ -1,1 +1,2 @@
 args: build main.gur -o /dev/null
+targets: native mps2-an386

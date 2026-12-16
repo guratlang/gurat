@@ -1,2 +1,2 @@
 args: run main.gur
-env: GURAT_TEST_NAME=from the environment
+targets: native mps2-an386

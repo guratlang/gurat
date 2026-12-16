@@ -31,7 +31,7 @@
     },
     {
       "name": "cortex-m",
-      "displayName": "Debug, with the C programs on the QEMU board mps2-an386",
+      "displayName": "Debug, with programs on the QEMU board mps2-an386",
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
@@ -54,7 +54,12 @@
     },
     { "name": "debug", "inherits": "base", "configurePreset": "debug" },
     { "name": "release", "inherits": "base", "configurePreset": "release" },
-    { "name": "asan", "inherits": "base", "configurePreset": "asan" },
+    {
+      "name": "asan",
+      "inherits": "base",
+      "configurePreset": "asan",
+      "environment": { "ASAN_OPTIONS": "allow_user_poisoning=0" }
+    },
     {
       "name": "cortex-m",
       "inherits": "base",

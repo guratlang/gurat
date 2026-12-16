@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #
-# Build C programs for the QEMU board mps2-an386 (Cortex-M4 with FPU), and
-# run them in QEMU as tests. GURAT_CORTEX_M_LIBS is the install folder of
-# scripts/build-cortex-m-libs.sh.
+# The settings of the QEMU board mps2-an386 (Cortex-M4 with FPU), and a
+# function that builds C programs for it and runs them in QEMU as tests.
+# GURAT_CORTEX_M_LIBS is the install folder of scripts/build-cortex-m-libs.sh.
+#
+# gurat makes its programs in the same way as this file makes the C programs,
+# so that the two can be compared. Change them together: the triple and the CPU
+# are in src/gurat/target/Target.h, and the link line is in
+# src/gurat/link/Link.cpp.
 
 set(GURAT_MPS2_AN386_TRIPLE thumbv7em-none-eabihf)
 # Keep these flags the same as TARGET_FLAGS in build-cortex-m-libs.sh, so

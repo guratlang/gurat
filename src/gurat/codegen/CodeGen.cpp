@@ -5,6 +5,7 @@
 #include "gurat/diagnostics/SetupError.h"
 #include "gurat/ir/Ir.h"
 #include "gurat/ir/Type.h"
+#include "gurat/target/Target.h"
 
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
@@ -49,7 +50,7 @@ namespace {
 
 // Make the LLVM description of the machine that runs gurat.
 std::expected<std::unique_ptr<llvm::TargetMachine>, SetupError>
-makeTargetMachine() {
+makeNativeMachine() {
   llvm::Triple HostTriple(llvm::sys::getDefaultTargetTriple());
   if (!HostTriple.isOSLinux() || !HostTriple.isX86_64())
     return std::unexpected(SetupError{
@@ -73,6 +74,36 @@ makeTargetMachine() {
   return std::unique_ptr<llvm::TargetMachine>(Target->createTargetMachine(
       HostTriple, /*CPU=*/"x86-64", /*Features=*/"", llvm::TargetOptions(),
       llvm::Reloc::PIC_, /*CM=*/std::nullopt, llvm::CodeGenOptLevel::Default));
+}
+
+// Make the LLVM description of a Cortex-M4 with FPU.
+std::unique_ptr<llvm::TargetMachine> makeCortexM4Machine() {
+  LLVMInitializeARMTargetInfo();
+  LLVMInitializeARMTarget();
+  LLVMInitializeARMTargetMC();
+  LLVMInitializeARMAsmPrinter();
+  llvm::Triple CortexMTriple(CortexM4Triple);
+  std::string LookupError;
+  const llvm::Target *Target =
+      llvm::TargetRegistry::lookupTarget(CortexMTriple, LookupError);
+  if (Target == nullptr)
+    llvm_unreachable("the build links the LLVM code for Arm");
+  // The program has a fixed address, the same as a C program from Clang.
+  return std::unique_ptr<llvm::TargetMachine>(Target->createTargetMachine(
+      CortexMTriple, CortexM4Cpu, /*Features=*/"", llvm::TargetOptions(),
+      llvm::Reloc::Static, /*CM=*/std::nullopt,
+      llvm::CodeGenOptLevel::Default));
+}
+
+std::expected<std::unique_ptr<llvm::TargetMachine>, SetupError>
+makeTargetMachine(Target BuildTarget) {
+  switch (BuildTarget) {
+  case Target::Native:
+    return makeNativeMachine();
+  case Target::Mps2An386:
+    return makeCortexM4Machine();
+  }
+  llvm_unreachable("unknown target");
 }
 
 llvm::Type *llvmType(Type T, llvm::LLVMContext &Context) {
@@ -178,8 +209,10 @@ std::unique_ptr<llvm::Module> generateModule(const ir::Module &Program,
   auto Result = std::make_unique<llvm::Module>("gurat", Context);
   Result->setTargetTriple(Machine.getTargetTriple());
   Result->setDataLayout(Machine.createDataLayout());
-  Result->setPICLevel(llvm::PICLevel::BigPIC);
-  Result->setPIELevel(llvm::PIELevel::Large);
+  if (Machine.isPositionIndependent()) {
+    Result->setPICLevel(llvm::PICLevel::BigPIC);
+    Result->setPIELevel(llvm::PIELevel::Large);
+  }
   Generator(Program, *Result).generate();
   if (llvm::verifyModule(*Result, &llvm::errs()))
     llvm_unreachable("the LLVM IR is not correct");
@@ -206,8 +239,9 @@ void optimize(llvm::Module &Module, llvm::TargetMachine &Machine) {
 } // namespace
 
 std::expected<void, SetupError>
-gurat::writeObjectFile(const ir::Module &Program, llvm::StringRef ObjectPath) {
-  auto Machine = makeTargetMachine();
+gurat::writeObjectFile(const ir::Module &Program, Target BuildTarget,
+                       llvm::StringRef ObjectPath) {
+  auto Machine = makeTargetMachine(BuildTarget);
   if (!Machine)
     return std::unexpected(Machine.error());
   llvm::LLVMContext Context;
@@ -221,7 +255,7 @@ gurat::writeObjectFile(const ir::Module &Program, llvm::StringRef ObjectPath) {
     llvm::legacy::PassManager Passes;
     if ((*Machine)->addPassesToEmitFile(Passes, OS, /*DwoOut=*/nullptr,
                                         llvm::CodeGenFileType::ObjectFile))
-      llvm_unreachable("x86-64 can always write object files");
+      llvm_unreachable("LLVM can write object files for each target of gurat");
     Passes.run(*Module);
     OS.close();
     EC = OS.error();
@@ -237,8 +271,9 @@ gurat::writeObjectFile(const ir::Module &Program, llvm::StringRef ObjectPath) {
 }
 
 std::expected<void, SetupError> gurat::dumpLlvmIr(llvm::raw_ostream &OS,
-                                                  const ir::Module &Program) {
-  auto Machine = makeTargetMachine();
+                                                  const ir::Module &Program,
+                                                  Target BuildTarget) {
+  auto Machine = makeTargetMachine(BuildTarget);
   if (!Machine)
     return std::unexpected(Machine.error());
   llvm::LLVMContext Context;

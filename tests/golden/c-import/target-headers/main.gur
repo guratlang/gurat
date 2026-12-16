@@ -1,0 +1,5 @@
+import c "target.h"
+
+fn main() {
+    puts("Hello from a Cortex-M4")
+}

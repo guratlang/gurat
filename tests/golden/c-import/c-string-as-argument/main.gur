@@ -1,6 +1,6 @@
 import c "stdio.h"
-import c "stdlib.h"
+import c "string.h"
 
 fn main() {
-    puts(getenv("GURAT_TEST_NAME"))
+    puts(strerror(2))
 }

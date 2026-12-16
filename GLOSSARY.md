@@ -74,6 +74,12 @@ A struct of `Volatile[T]` fields at a hardware address that `#address`
 gives.
 _Avoid_: peripheral struct
 
+**Semihosting**:
+A way for a program on a board to use the machine that runs the debugger or
+QEMU: it writes output there and gives its exit code. `gurat run` uses it for
+the **Target** `mps2-an386`.
+_Avoid_: debug console, host I/O
+
 ## C import
 
 **C import**:
