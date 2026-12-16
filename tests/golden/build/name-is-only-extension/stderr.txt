@@ -1,0 +1,2 @@
+error: '.gur' is not a Gurat source file
+help: the name of a source file ends with '.gur'

@@ -1,0 +1,2 @@
+error: cannot make a temporary folder: Not a directory
+help: make sure that the folder in TMPDIR exists and that you can write to it

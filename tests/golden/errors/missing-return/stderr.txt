@@ -1,0 +1,2 @@
+error: the function `main` returns `i32`, but it has no `return`
+ --> main.gur:2:1

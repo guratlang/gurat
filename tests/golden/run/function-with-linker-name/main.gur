@@ -1,0 +1,7 @@
+fn _start() -> i32 {
+    return 3
+}
+
+fn main() -> i32 {
+    return 7
+}

@@ -1,0 +1,2 @@
+error: the option '-o' needs a value
+help: run 'gurat --help' to see the usage

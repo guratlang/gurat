@@ -1,0 +1,4 @@
+error: this number is too large for `i32` (the largest value is 2147483647)
+ --> main.gur:2:12
+error: this `return` needs a value of type `i32`
+ --> main.gur:6:5

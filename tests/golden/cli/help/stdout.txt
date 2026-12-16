@@ -1,7 +1,18 @@
 Gurat: easy to learn, as fast as C, from game engines to microcontrollers.
 
-Usage: gurat [options]
+Usage: gurat <command> [options]
+
+Commands:
+  build <file.gur>  Make an executable file from a Gurat program.
+  run <file.gur>    Build a Gurat program and run it.
+
+Options for build and run:
+  --target <name>   Build for this target. The default is 'native'.
+
+Options for build:
+  -o <path>         Write the executable file to this path. The default
+                    is the name of the source file with no extension.
 
 Options:
-  --help     Show this help text.
-  --version  Show the version of the Gurat toolchain.
+  --help            Show this help text.
+  --version         Show the version of the Gurat toolchain.

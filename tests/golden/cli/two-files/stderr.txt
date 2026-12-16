@@ -1,0 +1,2 @@
+error: unexpected argument 'two.gur'
+help: run 'gurat --help' to see the usage

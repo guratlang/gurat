@@ -59,6 +59,10 @@ Checks:
   # easier.
   - -llvm-prefer-static-over-anonymous-namespace
 
+  # The check wants the full path on the build machine in the include guard.
+  # docs/coding-conventions.md gives the rule for the guards.
+  - -llvm-header-guard
+
 WarningsAsErrors: '*'
 
 # Check the Gurat headers too. The LLVM headers are SYSTEM headers, so

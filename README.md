@@ -10,11 +10,33 @@ Source files use the extension `.gur`.
 ## Status
 
 > [!WARNING]
-> Gurat is **not ready for use**. The compiler cannot compile programs yet.
-> The language, the command line and the file formats can change at any
+> Gurat is **not ready for use**. The compiler can compile only very small
+> programs. The language, the command line and the file formats can change at any
 > time. Do not use Gurat in a real project.
 
-Today, `gurat` can only show its version and its help text.
+Today, a program can only return an exit code, and it runs only on Linux
+x86-64:
+
+```text
+fn main() -> i32 {
+    return 7
+}
+```
+
+`gurat run` builds the program in a temporary folder, runs it and exits with
+its exit code. `gurat build` makes an executable file:
+
+```console
+$ gurat run seven.gur
+$ echo $?
+7
+$ gurat build seven.gur -o seven
+$ ./seven
+$ echo $?
+7
+```
+
+A `main` with no return type exits with 0. A new line ends a statement.
 
 ## Build from source
 
@@ -23,6 +45,8 @@ You need:
 - CMake 3.28 or later and Ninja
 - GCC 14 or later, or Clang 23
 - LLVM, Clang and LLD 23.x with their CMake packages
+- The C library with its development files, to link Gurat programs (Arch
+  Linux: `base-devel`, Ubuntu: `build-essential`)
 
 ### Arch Linux
 

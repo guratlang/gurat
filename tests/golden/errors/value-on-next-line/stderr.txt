@@ -1,0 +1,2 @@
+error: expected a statement or `}`
+ --> main.gur:3:9
