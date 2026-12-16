@@ -1,3 +1,4 @@
 fn main() -> i32 {
+    zzz()
     return 7
 }
