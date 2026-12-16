@@ -1,7 +1,7 @@
 error: unexpected character U+200B
- --> main.gur:2:13
+ --> main.gur:2:8
   |
-2 |     return 7�
-  |             ^
+2 |     ret�urn 7
+  |        ^
   |
-help: remove this character: a name can have only the letters a to z and A to Z, digits and `_`
+help: replace or remove this character: Gurat code has only the characters of an English keyboard

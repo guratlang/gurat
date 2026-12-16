@@ -4,4 +4,4 @@ error: expected a new line
 2 |     return 7 8
   |              ^
   |
-help: start each statement and each function on a new line
+help: remove the `8`: a new line ends a statement

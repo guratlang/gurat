@@ -4,4 +4,4 @@ error: unexpected character U+00E9
 1 | fn café() {
   |       ^
   |
-help: remove this character: a name can have only the letters a to z and A to Z, digits and `_`
+help: replace or remove this character: Gurat code has only the characters of an English keyboard

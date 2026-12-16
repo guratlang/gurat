@@ -1,0 +1,7 @@
+error: unexpected character U+00A0
+ --> main.gur:2:11
+  |
+2 |     return 7
+  |           ^
+  |
+help: replace this character with a normal space

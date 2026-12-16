@@ -19,6 +19,11 @@ namespace {
 // An identifier has only ASCII letters, digits and '_'.
 bool isIdentifierCharacter(char C) { return llvm::isAlnum(C) || C == '_'; }
 
+// True for a blank or a printable ASCII character.
+bool isSourceCharacter(char C) {
+  return llvm::isPrint(C) || llvm::StringRef("\t\r\n").contains(C);
+}
+
 // A newline after one of these tokens ends the statement. After all other
 // tokens the statement continues on the next line.
 bool canEndStatement(TokenKind Kind) {
@@ -59,6 +64,13 @@ Token Lexer::next() {
                 Rest.take_while(llvm::isDigit).size());
   if (isIdentifierCharacter(Rest.front())) {
     llvm::StringRef Word = Rest.take_while(isIdentifierCharacter);
+    llvm::StringRef AfterWord = Rest.substr(Word.size());
+    // In a word such as `café`, the wrong character is the mistake, and not
+    // the part before it.
+    if (!AfterWord.empty() && !isSourceCharacter(AfterWord.front())) {
+      Position += Word.size();
+      return make(TokenKind::Unknown, decodeCodePoint(AfterWord).Length);
+    }
     TokenKind Kind = llvm::StringSwitch<TokenKind>(Word)
                          .Case("fn", TokenKind::KeywordFn)
                          .Case("return", TokenKind::KeywordReturn)

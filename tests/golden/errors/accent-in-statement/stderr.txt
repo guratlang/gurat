@@ -1,0 +1,7 @@
+error: unexpected character U+00E9
+ --> main.gur:2:8
+  |
+2 |     café = 1
+  |        ^
+  |
+help: replace or remove this character: Gurat code has only the characters of an English keyboard

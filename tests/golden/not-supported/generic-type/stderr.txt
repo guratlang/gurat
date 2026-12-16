@@ -1,0 +1,7 @@
+error: generic types are not supported yet
+ --> main.gur:1:18
+  |
+1 | fn main() -> List[i32] {
+  |                  ^
+  |
+help: this is a limit of this version of Gurat: a function can only return a whole number

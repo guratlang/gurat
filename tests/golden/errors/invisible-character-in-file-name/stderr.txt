@@ -1,0 +1,7 @@
+error: this `{` has no matching `}`
+ --> main�.gur:1:11
+  |
+1 | fn main() {
+  |           ^
+  |
+help: add a `}` at the end of the function `main`

@@ -30,7 +30,9 @@ bool isPlannedType(llvm::StringRef Name) {
   return llvm::StringSwitch<bool>(Name)
       .Cases({"i8", "i16", "i64", "isize"}, true)
       .Cases({"u8", "u16", "u32", "u64", "usize"}, true)
-      .Cases({"f32", "f64", "bool", "str"}, true)
+      .Cases({"f32", "f64", "bool", "str", "cstr"}, true)
+      .Cases({"vec2", "vec3", "vec4", "ivec2", "ivec3", "ivec4"}, true)
+      .Cases({"mat2", "mat3", "mat4", "quat"}, true)
       .Default(false);
 }
 

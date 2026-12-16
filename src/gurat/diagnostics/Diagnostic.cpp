@@ -17,7 +17,7 @@ using namespace gurat;
 namespace {
 
 // Write the position, the source line and a mark below the range.
-void printSource(llvm::raw_ostream &OS, llvm::StringRef FilePath,
+void printSource(llvm::raw_ostream &OS, llvm::StringRef FileName,
                  llvm::StringRef Text, SourceRange Range) {
   llvm::StringRef Before = Text.take_front(Range.Begin);
   // rfind gives npos on the first line, and npos + 1 is 0.
@@ -32,7 +32,7 @@ void printSource(llvm::raw_ostream &OS, llvm::StringRef FilePath,
 
   std::string LineNumber = std::to_string(Before.count('\n') + 1);
   std::string Gutter(LineNumber.size() + 1, ' ');
-  OS << Gutter.substr(1) << "--> " << FilePath << ":" << LineNumber << ":"
+  OS << Gutter.substr(1) << "--> " << FileName << ":" << LineNumber << ":"
      << LineBefore.size() + 1 << "\n"
      << Gutter << "|\n"
      << LineNumber << " | " << makePrintable(Line) << "\n"
@@ -46,13 +46,14 @@ void printSource(llvm::raw_ostream &OS, llvm::StringRef FilePath,
 void gurat::printDiagnostics(llvm::raw_ostream &OS, llvm::StringRef FilePath,
                              llvm::StringRef Text,
                              llvm::ArrayRef<Diagnostic> Diagnostics) {
+  std::string FileName = makePrintable(FilePath);
   llvm::StringRef Separator;
   for (const Diagnostic &Diag : Diagnostics) {
     OS << Separator << "error: " << Diag.Message << "\n";
     if (Diag.Range)
-      printSource(OS, FilePath, Text, *Diag.Range);
+      printSource(OS, FileName, Text, *Diag.Range);
     else
-      OS << " --> " << FilePath << "\n";
+      OS << " --> " << FileName << "\n";
     OS << "help: " << Diag.Help << "\n";
     Separator = "\n";
   }
