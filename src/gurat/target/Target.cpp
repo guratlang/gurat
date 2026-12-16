@@ -22,8 +22,10 @@ std::optional<Target> gurat::findTarget(llvm::StringRef Name) {
 
 std::expected<void, SetupError>
 gurat::checkTargetLibraries(Target BuildTarget) {
+  // Without the CMake option, the path starts with /lib. Linux can have a libc.a
+  // there, but not this start-up file.
   if (BuildTarget == Target::Native ||
-      llvm::sys::fs::exists(GURAT_CORTEX_M_LIBS "/lib/libc.a"))
+      llvm::sys::fs::exists(GURAT_CORTEX_M_LIBS "/lib/crt0-semihost.o"))
     return {};
   return std::unexpected(SetupError{
       .Message = "cannot find the Cortex-M libraries, which are necessary for "
