@@ -1,8 +1,8 @@
-import c "na​me.h"
+import c "na​me"
 
 fn main() {
     shot("Hello")
 }
 
-fn shout() {
+fn whisper() {
 }

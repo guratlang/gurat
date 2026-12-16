@@ -26,8 +26,8 @@ unsigned gurat::getEditDistance(llvm::StringRef A, llvm::StringRef B,
   if (!B.empty())
     Rest = std::min(Rest, getEditDistance(A, B.drop_front(), Limit - 1));
   if (!A.empty() && !B.empty())
-    Rest = std::min(
-        Rest, getEditDistance(A.drop_front(), B.drop_front(), Limit - 1));
+    Rest = std::min(Rest,
+                    getEditDistance(A.drop_front(), B.drop_front(), Limit - 1));
   if (A.size() > 1 && B.size() > 1 && A[0] == B[1] && A[1] == B[0])
     Rest = std::min(
         Rest, getEditDistance(A.drop_front(2), B.drop_front(2), Limit - 1));

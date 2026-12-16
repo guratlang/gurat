@@ -109,9 +109,9 @@ private:
   bool reportUnsupportedCName(const ast::Name &Name);
 
   void reportUnknownName(const ast::Name &Name);
-  // Find the function whose name is most like an unknown name. Give an empty
-  // name when no name is near.
-  [[nodiscard]] llvm::StringRef findNearestName(llvm::StringRef Name) const;
+  // Find the function whose name is most like an unknown name, for example
+  // `puts` (from "stdio.h"). Give an empty text when no name is near.
+  [[nodiscard]] std::string describeNearestName(llvm::StringRef Name) const;
 
   // Report the name of a type. Give false for all other names.
   bool reportTypeInExpression(const ast::Name &Name);
@@ -163,14 +163,14 @@ bool Analyzer::reportUnsupportedCName(const ast::Name &Name) {
   return true;
 }
 
-llvm::StringRef Analyzer::findNearestName(llvm::StringRef Name) const {
+std::string Analyzer::describeNearestName(llvm::StringRef Name) const {
   // A short name is near to too many names, so the distance must also be less
   // than half the length of the name.
   auto Limit =
       static_cast<unsigned>(std::min<std::size_t>(2, (Name.size() - 1) / 2));
   // When two names have the same distance, the first kind wins, and then the
   // alphabet decides. The start value wins over each name that is not near.
-  enum class NameKind : std::uint8_t { Gurat, C, UnsupportedC };
+  enum class NameKind : std::uint8_t { Gurat, C, NotUsable };
   std::tuple<unsigned, NameKind, llvm::StringRef> Nearest = {
       Limit + 1, NameKind::Gurat, ""};
   auto Compare = [&](llvm::StringRef Candidate, NameKind Kind) {
@@ -179,33 +179,34 @@ llvm::StringRef Analyzer::findNearestName(llvm::StringRef Name) const {
     if (Kind != NameKind::Gurat && Candidate.starts_with("_") &&
         !Name.starts_with("_"))
       return;
+    // A function that calls itself never ends, because this version of Gurat
+    // has no conditions. The same is true for a call of `main`.
+    if (Candidate == MainName || Candidate == CurrentFunction)
+      Kind = NameKind::NotUsable;
     Nearest = std::min(
         Nearest, {getEditDistance(Name, Candidate, Limit), Kind, Candidate});
   };
-  // A function that calls itself never ends, because this version of Gurat has
-  // no conditions. The same is true for a call of `main`.
   for (llvm::StringRef Candidate : Functions.keys())
-    if (Candidate != MainName && Candidate != CurrentFunction)
-      Compare(Candidate, NameKind::Gurat);
+    Compare(Candidate, NameKind::Gurat);
   for (llvm::StringRef Candidate : Info.CDeclarations.Functions.keys())
     Compare(Candidate, NameKind::C);
   for (llvm::StringRef Candidate : Info.CDeclarations.UnsupportedNames.keys())
-    Compare(Candidate, NameKind::UnsupportedC);
+    Compare(Candidate, NameKind::NotUsable);
   auto [_, Kind, Result] = Nearest;
-  // The user wants a name that this version cannot import. Then each other
-  // name is wrong.
-  return Kind == NameKind::UnsupportedC ? "" : Result;
+  // When the user wants a name that is not usable here, each other name is
+  // wrong.
+  if (Result.empty() || Kind == NameKind::NotUsable)
+    return "";
+  std::string Description = "`" + Result.str() + "`";
+  if (Kind == NameKind::C)
+    Description += " (from \"" + CFunctionHeaders.at(Result) + "\")";
+  return Description;
 }
 
 void Analyzer::reportUnknownName(const ast::Name &Name) {
   std::string Help = "declare it, or import the C header that declares it";
-  if (llvm::StringRef Nearest = findNearestName(Name.Text); !Nearest.empty()) {
-    Help = ("did you mean `" + Nearest + "`").str();
-    if (auto Header = CFunctionHeaders.find(Nearest);
-        Header != CFunctionHeaders.end())
-      Help += " (from \"" + Header->second + "\")";
-    Help += '?';
-  }
+  if (std::string Nearest = describeNearestName(Name.Text); !Nearest.empty())
+    Help = "did you mean " + Nearest + "?";
   const ErrorCode &Code = error_codes::UnknownName;
   Errors.push_back({
       .Code = &Code,

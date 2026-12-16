@@ -1,0 +1,23 @@
+error[E0001]: unknown name `renam`
+ --> main.gur:4:5
+  |
+4 |     renam()
+  |     ^^^^^ no function, variable or type has this name
+  |
+help: did you mean `rename`?
+
+error: the C header `stdio.h` already has a function `rename`
+ --> main.gur:7:4
+  |
+7 | fn rename() {
+  |    ^^^^^^
+  |
+help: give your function a different name
+
+error[E0001]: unknown name `renam`
+ --> main.gur:8:5
+  |
+8 |     renam()
+  |     ^^^^^ no function, variable or type has this name
+  |
+help: declare it, or import the C header that declares it

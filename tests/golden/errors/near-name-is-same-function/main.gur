@@ -5,3 +5,14 @@ fn main() {
 fn print() {
     printf("Hello")
 }
+
+fn helper() {
+    helpr()
+    mainn()
+}
+
+fn helped() {
+}
+
+fn mainly() {
+}

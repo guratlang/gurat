@@ -23,6 +23,8 @@ struct ErrorCode {
 
 namespace error_codes {
 
+/// For a name in an expression that has no declaration. An unknown type after
+/// `->` has a different error.
 inline constexpr ErrorCode UnknownName = {
     .Code = "E0001",
     .Title = "unknown name",

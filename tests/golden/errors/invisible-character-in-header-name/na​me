@@ -1,1 +1,2 @@
 int shout(const char *text);
+void whisper(void);
