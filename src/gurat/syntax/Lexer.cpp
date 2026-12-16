@@ -2,6 +2,7 @@
 
 #include "gurat/syntax/Lexer.h"
 
+#include "gurat/support/Utf8.h"
 #include "gurat/syntax/Token.h"
 
 #include "llvm/ADT/StringExtras.h"
@@ -80,6 +81,6 @@ Token Lexer::next() {
   case '}':
     return make(TokenKind::RightBrace, 1);
   default:
-    return make(TokenKind::Unknown, 1);
+    return make(TokenKind::Unknown, decodeCodePoint(Rest).Length);
   }
 }

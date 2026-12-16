@@ -2,6 +2,8 @@
 
 #include "gurat/diagnostics/Diagnostic.h"
 
+#include "gurat/support/Utf8.h"
+
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/raw_ostream.h"
@@ -21,17 +23,20 @@ void printSource(llvm::raw_ostream &OS, llvm::StringRef FilePath,
   // rfind gives npos on the first line, and npos + 1 is 0.
   std::size_t LineBegin = Before.rfind('\n') + 1;
   llvm::StringRef LineBefore = Before.substr(LineBegin);
-  llvm::StringRef Line = Text.substr(LineBegin).split('\n').first;
+  llvm::StringRef Line = Text.substr(LineBegin).split('\n').first.rtrim('\r');
+  llvm::StringRef Marked = Text.slice(Range.Begin, Range.End);
+  std::size_t MarkBegin = countColumns(makePrintable(LineBefore));
   // An empty range gives the position where something is missing.
-  std::size_t MarkWidth = std::max<std::size_t>(Range.End - Range.Begin, 1);
+  std::size_t MarkWidth =
+      std::max<std::size_t>(countColumns(makePrintable(Marked)), 1);
 
   std::string LineNumber = std::to_string(Before.count('\n') + 1);
   std::string Gutter(LineNumber.size() + 1, ' ');
   OS << Gutter.substr(1) << "--> " << FilePath << ":" << LineNumber << ":"
      << LineBefore.size() + 1 << "\n"
      << Gutter << "|\n"
-     << LineNumber << " | " << Line << "\n"
-     << Gutter << "| " << std::string(LineBefore.size(), ' ')
+     << LineNumber << " | " << makePrintable(Line) << "\n"
+     << Gutter << "| " << std::string(MarkBegin, ' ')
      << std::string(MarkWidth, '^') << "\n"
      << Gutter << "|\n";
 }

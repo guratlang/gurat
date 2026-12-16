@@ -18,6 +18,7 @@ add_executable(gurat
   ir/Lowering.cpp
   link/Link.cpp
   sema/Sema.cpp
+  support/Utf8.cpp
   syntax/Ast.cpp
   syntax/Lexer.cpp
   syntax/Parser.cpp)

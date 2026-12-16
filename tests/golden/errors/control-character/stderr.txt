@@ -1,0 +1,7 @@
+error: unexpected character U+001B
+ --> main.gur:2:14
+  |
+2 |     return 7 �[31mred
+  |              ^
+  |
+help: remove this character: a name can have only the letters a to z and A to Z, digits and `_`

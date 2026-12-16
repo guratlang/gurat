@@ -3,13 +3,16 @@
 #include "gurat/syntax/Parser.h"
 
 #include "gurat/diagnostics/Diagnostic.h"
+#include "gurat/support/Utf8.h"
 #include "gurat/syntax/Ast.h"
 #include "gurat/syntax/Lexer.h"
 #include "gurat/syntax/Token.h"
 
+#include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ADT/StringSwitch.h"
 #include "llvm/ADT/Twine.h"
+#include "llvm/Support/FormatVariadic.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -40,6 +43,24 @@ Diagnostic makeNotSupportedError(SourceRange Range,
       .Message = (Subject + " not supported yet").str(),
       .Help = "this is a limit of this version of Gurat: a function can only "
               "return a whole number",
+  };
+}
+
+// The error for a character that is not printable ASCII. The message has the
+// number of the character, because the user possibly cannot see it.
+Diagnostic makeCharacterError(const Token &Character) {
+  std::optional<std::uint32_t> Value = decodeCodePoint(Character.Text).Value;
+  if (!Value)
+    return {
+        .Range = Character.Range,
+        .Message = "this text is not UTF-8",
+        .Help = "save the file with the encoding UTF-8",
+    };
+  return {
+      .Range = Character.Range,
+      .Message = llvm::formatv("unexpected character U+{0:X-4}", *Value).str(),
+      .Help = "remove this character: a name can have only the letters a to z "
+              "and A to Z, digits and `_`",
   };
 }
 
@@ -115,6 +136,8 @@ Diagnostic Parser::makeExpectedError(llvm::StringRef What,
                                      llvm::StringRef Help) const {
   if (Current.Kind == TokenKind::Comment)
     return makeNotSupportedError(Current.Range, "comments are");
+  if (Current.Kind == TokenKind::Unknown && !llvm::isPrint(Current.Text[0]))
+    return makeCharacterError(Current);
   SourceRange Range = Current.Range;
   // At the end of a line, the missing part belongs after the last token.
   if (Current.Kind == TokenKind::StatementEnd ||

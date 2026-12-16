@@ -1,0 +1,7 @@
+error: unexpected character U+00E9
+ --> main.gur:1:7
+  |
+1 | fn café() {
+  |       ^
+  |
+help: remove this character: a name can have only the letters a to z and A to Z, digits and `_`
