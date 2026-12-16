@@ -180,14 +180,15 @@ help: did you mean `puts` (from "stdio.h")?
 ### Benchmark harness (R8.2)
 
 - A benchmark is a pair: a Gurat program and its C reference. M1 has one pair: hello.
-- The harness builds both with the same target and the same LLVM optimization level. The C version uses Clang 23.
+- The harness builds both with the same target and the same LLVM optimization level. The C reference uses Clang 23, and LLD links both programs.
+- A build that fails, or a `native` program that does not exit with 0, gives an error and no numbers, because such a program can do less work. The harness does not run the `mps2-an386` programs: the golden tests do that.
 - Numbers for each pair and each target:
-  - Binary size (code and data, from `llvm-size`), for `native` and `mps2-an386`. Deterministic.
-  - Instructions run, counted with Valgrind (`callgrind`) for `native`. Nearly deterministic. It is the CI measure of speed.
-  - Compile time and run time (median of repeated runs) for `native`. Not deterministic.
+  - Binary size (code and data, from `llvm-size`), for `native` and `mps2-an386`. Deterministic. `bss` is not in the size.
+  - Instructions run, counted with Valgrind (`callgrind`) for `native`. Nearly deterministic. It is the CI measure of speed. The count starts at `main` and ends when `main` returns, with the functions that `main` calls. The start and the end of the process are not in the count: they are 97% of all instructions of hello, and they would hide a change in `main`. For hello, almost all counted instructions are in the C library (`puts`), so the gate sees only a large change in the code that Gurat makes. Pairs that compute come when the language has loops and arithmetic.
+  - Compile time and run time (median of repeated runs) for `native`. Not deterministic. The compile time is the time from the source file to the executable file.
 - Results go to a JSON file and to a Markdown table.
 - Baselines are stored in the repository. The owner's laptop takumu-83kr gives the time baselines. CI gives the size and instruction count baselines.
-- CI gate: CI fails when the size or the instruction count is more than 10% worse than its baseline. This is how M1 applies the rule "CI fails when a benchmark is more than 10% slower" (R8.2): shared CI machines give times that change by more than 10% from run to run, so CI uses the instruction count as its measure of speed. Times are measured on takumu-83kr before each release and in performance tickets.
+- CI gate: CI fails when the size or the instruction count is more than 10% worse than its baseline. This is how M1 applies the rule "CI fails when a benchmark is more than 10% slower" (R8.2): shared CI machines give times that change by more than 10% from run to run, so CI uses the instruction count as its measure of speed. The gate compares the Gurat program with its own baseline, not with C. It also fails when a number has no baseline or when a baseline has no number, so that no benchmark can go away unseen. Times are measured on takumu-83kr before each release and in performance tickets.
 - Benchmarks are only for development. The released toolchain does not contain them.
 
 ### Windows and macOS (R8.3)

@@ -1,0 +1,4 @@
+[
+  {"benchmark":"hello","c":46837,"gurat":23510,"number":"compile-time-us","target":"native"},
+  {"benchmark":"hello","c":299,"gurat":302,"number":"run-time-us","target":"native"}
+]

@@ -24,7 +24,10 @@ In these steps, `X.Y.Z` is the new version, for example `0.1.0`.
 
 1. Make sure that CI on `develop` is green.
 2. Make sure that all tickets of the milestone are done.
-3. Choose the version with the rules of ADR 0001. Before 1.0, a release
+3. Measure the compile time and the run time of the benchmarks on the laptop
+   `takumu-83kr`, and compare them with the baseline
+   ([docs/benchmarks.md](benchmarks.md)).
+4. Choose the version with the rules of ADR 0001. Before 1.0, a release
    from `develop` is a minor release (`0.Y.0`).
 
 ### 2. Make the release branch
@@ -142,9 +145,11 @@ never breaks (ADR 0001).
    ```
 
 2. Fix the bug. Write the test first, and use a `fix` commit.
-3. Do steps 3 to 7 of "Release from `develop`" with the branch
+3. Measure the times of the benchmarks, as in step 1 of "Release from
+   `develop`".
+4. Do steps 3 to 7 of "Release from `develop`" with the branch
    `hotfix/X.Y.Z`.
-4. Do step 8 with the branch `hotfix/X.Y.Z`, but do not start a new
+5. Do step 8 with the branch `hotfix/X.Y.Z`, but do not start a new
    version: `develop` already has the next version. If the pull request
    has a conflict, merge `origin/develop` into the hotfix branch. In the
    version lines of `CMakeLists.txt` and in the version golden test, keep

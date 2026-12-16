@@ -1,0 +1,6 @@
+[
+  {"benchmark":"known-numbers","c":5000,"gurat":4800,"number":"size-bytes","target":"native"},
+  {"benchmark":"known-numbers","c":2,"gurat":5000,"number":"instructions","target":"native"},
+  {"benchmark":"hello","c":2000,"gurat":2000,"number":"size-bytes","target":"native"},
+  {"benchmark":"hello","c":5000,"gurat":5000,"number":"instructions","target":"native"}
+]

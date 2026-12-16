@@ -251,6 +251,14 @@ reason, for example a missing `expect-file`, keeps its files.
 When you change the output of `gurat` on purpose, run the runner with
 `--bless`. Then examine the changes with `git diff` before you commit.
 
+## Benchmarks
+
+The benchmark harness builds the same program in Gurat and in C and compares
+the size, the instruction count, the compile time and the run time. CI fails
+when the size or the instruction count of the Gurat program becomes more than
+10% worse. [docs/benchmarks.md](docs/benchmarks.md) tells how to measure and
+how to update the baselines.
+
 ## License
 
 Gurat is licensed under the [Apache License 2.0 with LLVM

@@ -1,0 +1,5 @@
+[
+  {"benchmark":"hello","c":1725,"gurat":1697,"number":"size-bytes","target":"native"},
+  {"benchmark":"hello","c":2938,"gurat":2922,"number":"instructions","target":"native"},
+  {"benchmark":"hello","c":1120,"gurat":1124,"number":"size-bytes","target":"mps2-an386"}
+]

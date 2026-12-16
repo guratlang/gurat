@@ -32,8 +32,10 @@ jobs:
           persist-credentials: false
       - name: Install LLVM 23
         run: sudo sh scripts/install-llvm-ubuntu.sh
+      # With valgrind, the tests also run the benchmark harness on native
+      # programs.
       - name: Install build tools
-        run: sudo apt-get install -y --no-install-recommends ninja-build g++-14
+        run: sudo apt-get install -y --no-install-recommends ninja-build g++-14 valgrind
       - name: Debug build and tests
         run: cmake --workflow --preset debug
       - name: Release build and tests
@@ -66,8 +68,8 @@ jobs:
           persist-credentials: false
       - name: Install LLVM 23
         run: sudo sh scripts/install-llvm-ubuntu.sh
-      - name: Install build tools and QEMU
-        run: sudo apt-get install -y --no-install-recommends ninja-build meson qemu-system-arm
+      - name: Install build tools, QEMU and Valgrind
+        run: sudo apt-get install -y --no-install-recommends ninja-build meson qemu-system-arm valgrind
       # The library build takes some minutes. The script holds the pinned
       # source versions, so a change to the script makes a new cache entry.
       # A new Clang release from apt.llvm.org also makes a new entry.
@@ -85,6 +87,22 @@ jobs:
         run: sh scripts/build-cortex-m-libs.sh build/cortex-m-libs
       - name: Build gurat and run the tests in QEMU
         run: cmake --workflow --preset cortex-m
+      # The benchmarks are here because this job can build the programs of both
+      # targets. docs/benchmarks.md tells how to update a baseline.
+      - name: Measure the size and the instructions of the benchmarks
+        # This shell stops when the harness fails, not only when tee fails.
+        shell: bash
+        run: |
+          build/cortex-m/tools/benchmark-harness/benchmark-harness measure \
+            --gurat build/cortex-m/src/gurat/gurat \
+            --target native --target mps2-an386 \
+            --json build/benchmarks.json reference/hello.gur |
+            tee -a "$GITHUB_STEP_SUMMARY"
+          cat build/benchmarks.json
+      - name: Compare the benchmarks with the baselines
+        run: >
+          build/cortex-m/tools/benchmark-harness/benchmark-harness check
+          benchmarks/ci.json build/benchmarks.json
 
   format:
     runs-on: ubuntu-24.04
