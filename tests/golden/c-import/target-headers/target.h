@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // The headers come from picolibc, and Clang has the settings of a Cortex-M4
 // with FPU.
 #include <stdio.h>

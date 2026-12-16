@@ -297,27 +297,18 @@ makeRunCommand(Target BuildTarget, const std::string &ProgramPath) {
   };
 }
 
-// Keeps the settings of stdout, and sets them back at the end of the scope.
 // QEMU makes its stdout non-blocking and does not set it back. The shell and
 // the next command use the same stdout, and they would lose output.
-class StdoutSettings {
-public:
-  StdoutSettings() = default;
-  StdoutSettings(const StdoutSettings &) = delete;
-  StdoutSettings &operator=(const StdoutSettings &) = delete;
-  StdoutSettings(StdoutSettings &&) = delete;
-  StdoutSettings &operator=(StdoutSettings &&) = delete;
-  ~StdoutSettings() {
-    // There are no flags when stdout is closed.
-    if (Flags != -1)
-      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the POSIX interface
-      ::fcntl(STDOUT_FILENO, F_SETFL, Flags);
-  }
-
-private:
-  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the POSIX interface
+void makeStdoutBlocking() {
+  // An error, for example for a closed stdout, has no effect on the result of
+  // the program.
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,bugprone-signed-bitwise):
+  // the POSIX interface
   int Flags = ::fcntl(STDOUT_FILENO, F_GETFL);
-};
+  if (Flags != -1)
+    ::fcntl(STDOUT_FILENO, F_SETFL, Flags & ~O_NONBLOCK);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg,bugprone-signed-bitwise)
+}
 
 // Build the program in Folder, run it and return its exit code. The exit code
 // has no meaning when Signals then has a signal.
@@ -339,13 +330,18 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
                                          Run->Arguments.end());
   std::string Message;
   bool CannotStart = false;
-  StdoutSettings KeepSettings;
+  // QEMU also has handlers for the signals that gurat ignores.
+  bool IsEmulated = Command.BuildTarget != Target::Native;
+  if (IsEmulated)
+    Signals.blockIgnored();
   // ExecuteAndWait cannot tell the exit codes 126 and 127 of the program from
   // a program that did not start, so gurat waits for the program itself.
   llvm::sys::ProcessInfo Process = llvm::sys::ExecuteNoWait(
       Run->Executable, Arguments, /*Env=*/std::nullopt,
       /*Redirects=*/{Run->Stdin, std::nullopt, std::nullopt},
       /*MemoryLimit=*/0, &Message, &CannotStart);
+  if (IsEmulated)
+    Signals.unblock();
   if (CannotStart)
     return std::unexpected(SetupError{
         .Message = "cannot run the program: " + Message,
@@ -362,6 +358,8 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
         .Help = "",
     });
   Signals.stopForwarding();
+  if (IsEmulated)
+    makeStdoutBlocking();
   // NOLINTBEGIN(misc-include-cleaner): glibc also has the status macros in
   // <stdlib.h>, and the check finds only that header.
   // A signal stopped the program, so there is no exit code.
@@ -377,7 +375,7 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
   }
   // A program can handle a signal and continue. But QEMU exits with 0 after a
   // signal from the user, and the program on the board does not get the signal.
-  if (Command.BuildTarget == Target::Native)
+  if (!IsEmulated)
     Signals.forget();
   return WEXITSTATUS(Status);
   // NOLINTEND(misc-include-cleaner)

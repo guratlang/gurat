@@ -21,9 +21,11 @@ enum class Target : std::uint8_t {
   Mps2An386,
 };
 
-/// The LLVM triple of a Cortex-M4 with FPU. cmake/GuratCortexM.cmake and
-/// scripts/build-cortex-m-libs.sh have the same triple.
+/// The LLVM triple and the CPU name of a Cortex-M4 with FPU.
+/// cmake/GuratCortexM.cmake and scripts/build-cortex-m-libs.sh have the same
+/// values.
 inline constexpr llvm::StringLiteral CortexM4Triple = "thumbv7em-none-eabihf";
+inline constexpr llvm::StringLiteral CortexM4Cpu = "cortex-m4";
 
 /// Find a target by its name on the command line.
 std::optional<Target> findTarget(llvm::StringRef Name);

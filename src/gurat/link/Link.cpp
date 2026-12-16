@@ -107,7 +107,7 @@ makeLinkArguments(Target BuildTarget, const std::string &Object,
 }
 
 // What the user can do when LLD cannot link the program.
-llvm::StringRef linkHelp(Target BuildTarget) {
+llvm::StringRef makeLinkHelp(Target BuildTarget) {
   if (BuildTarget == Target::Native)
     return "this version of Gurat can call only the functions of the C "
            "library; if a file of the C library is missing, install the C "
@@ -127,7 +127,7 @@ gurat::linkProgram(Target BuildTarget, llvm::StringRef ObjectPath,
                    llvm::StringRef ProgramPath) {
   SetupError LinkError = {
       .Message = "cannot link '" + ProgramPath.str() + "'",
-      .Help = linkHelp(BuildTarget).str(),
+      .Help = makeLinkHelp(BuildTarget).str(),
   };
   auto LinkArguments = makeLinkArguments(
       BuildTarget, makePathArgument(ObjectPath), makePathArgument(ProgramPath));

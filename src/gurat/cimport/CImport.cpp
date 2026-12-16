@@ -259,9 +259,12 @@ std::vector<std::string> makeClangArguments(Target BuildTarget) {
   // this machine.
   const std::string IncludeFolder = GURAT_CORTEX_M_LIBS "/include";
   return {
-      GURAT_CLANG_PATH,   ("--target=" + CortexM4Triple).str(),
-      "-mcpu=cortex-m4",  "-nostdlibinc",
-      "-isystem",         IncludeFolder,
+      GURAT_CLANG_PATH,
+      ("--target=" + CortexM4Triple).str(),
+      ("-mcpu=" + CortexM4Cpu).str(),
+      "-nostdlibinc",
+      "-isystem",
+      IncludeFolder,
       MainFileName.str(),
   };
 }

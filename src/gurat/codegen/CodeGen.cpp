@@ -90,8 +90,8 @@ std::unique_ptr<llvm::TargetMachine> makeCortexM4Machine() {
     llvm_unreachable("the build links the LLVM code for Arm");
   // The program has a fixed address, the same as a C program from Clang.
   return std::unique_ptr<llvm::TargetMachine>(Target->createTargetMachine(
-      CortexMTriple, /*CPU=*/"cortex-m4", /*Features=*/"",
-      llvm::TargetOptions(), llvm::Reloc::Static, /*CM=*/std::nullopt,
+      CortexMTriple, CortexM4Cpu, /*Features=*/"", llvm::TargetOptions(),
+      llvm::Reloc::Static, /*CM=*/std::nullopt,
       llvm::CodeGenOptLevel::Default));
 }
 

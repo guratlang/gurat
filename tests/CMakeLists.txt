@@ -99,6 +99,12 @@ if(GURAT_CORTEX_M_LIBS)
   set_tests_properties(run-stop-signal-int-mps2-an386
     run-stop-signal-term-only-gurat-mps2-an386 run-stop-signal-quit-mps2-an386
     PROPERTIES LABELS mps2-an386 ENVIRONMENT "TARGET=mps2-an386")
+  # QEMU has a handler also for a signal that gurat ignores, but the program
+  # must continue until the next signal.
+  add_stop_signal_test(ignored-mps2-an386 stop-signal-mps2-an386.gur TERM all
+    143)
+  set_tests_properties(run-stop-signal-ignored-mps2-an386 PROPERTIES
+    LABELS mps2-an386 ENVIRONMENT "TARGET=mps2-an386;IGNORED_SIGNAL=HUP")
 
   # QEMU does not read the input of gurat, so the next command still gets it.
   add_test(NAME run-keeps-input-mps2-an386
@@ -109,15 +115,17 @@ if(GURAT_CORTEX_M_LIBS)
     LABELS mps2-an386
     PASS_REGULAR_EXPRESSION "^Hello\ninput\n$")
 
-  # QEMU changes the settings of its stdout. The next command must not get them,
-  # because it would lose output when the reader is slow.
-  add_test(NAME run-keeps-output-settings-mps2-an386
+  # QEMU makes its stdout non-blocking. The next command must not get this
+  # setting, because it would lose output when the reader is slow. The flag
+  # O_NONBLOCK is 04000 in the last line. The first QEMU is not from gurat and
+  # leaves the flag, the same as a QEMU that runs at the same time.
+  add_test(NAME run-resets-non-blocking-output-mps2-an386
     COMMAND "${GURAT_SH}" -c
-            "{ \"$1\" run \"$2\" --target mps2-an386; seq 100000; } | { sleep 1; wc -l; }"
+            "{ echo quit | qemu-system-arm -M none -display none -monitor stdio; grep flags /proc/self/fdinfo/1; \"$1\" run \"$2\" --target mps2-an386; grep flags /proc/self/fdinfo/1; } | cat"
             sh $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/hello.gur")
-  set_tests_properties(run-keeps-output-settings-mps2-an386 PROPERTIES
+  set_tests_properties(run-resets-non-blocking-output-mps2-an386 PROPERTIES
     LABELS mps2-an386
-    PASS_REGULAR_EXPRESSION "^100001\n$")
+    PASS_REGULAR_EXPRESSION "flags:\t04001\nHello\nflags:\t01\n$")
 
   # The C library of the board declares functions that need an operating system,
   # but the program cannot link them.

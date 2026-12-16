@@ -12,7 +12,8 @@
 # The environment can have more values:
 #   TARGET          the target of the program. No value means native.
 #   IGNORED_SIGNAL  a signal that gurat ignores from its start, for example the
-#                   same as from nohup
+#                   same as from nohup. When it is not <signal>, gurat and
+#                   the program get it first, and must continue.
 #   EXPECTED_ERROR  the error that gurat writes
 
 set -eu
@@ -47,6 +48,16 @@ until grep -q ready "$work/output.txt"; do
   sleep 1
   seconds=$((seconds + 1))
 done
+
+if [ "${IGNORED_SIGNAL:-$signal}" != "$signal" ]; then
+  kill -s "$IGNORED_SIGNAL" -- "-$process"
+  sleep 1
+  if ! kill -s 0 "$process" 2>/dev/null; then
+    echo "gurat stopped after SIG$IGNORED_SIGNAL" >&2
+    cat "$work/output.txt" >&2
+    exit 1
+  fi
+fi
 
 case $receiver in
   all) kill -s "$signal" -- "-$process" ;;
