@@ -30,6 +30,7 @@
 
 #include <cerrno>
 #include <expected>
+#include <fcntl.h>
 #include <optional>
 #include <string>
 // POSIX gives strsignal only in this header, not in <cstring>.
@@ -37,6 +38,7 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <system_error>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -295,6 +297,28 @@ makeRunCommand(Target BuildTarget, const std::string &ProgramPath) {
   };
 }
 
+// Keeps the settings of stdout, and sets them back at the end of the scope.
+// QEMU makes its stdout non-blocking and does not set it back. The shell and
+// the next command use the same stdout, and they would lose output.
+class StdoutSettings {
+public:
+  StdoutSettings() = default;
+  StdoutSettings(const StdoutSettings &) = delete;
+  StdoutSettings &operator=(const StdoutSettings &) = delete;
+  StdoutSettings(StdoutSettings &&) = delete;
+  StdoutSettings &operator=(StdoutSettings &&) = delete;
+  ~StdoutSettings() {
+    // There are no flags when stdout is closed.
+    if (Flags != -1)
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the POSIX interface
+      ::fcntl(STDOUT_FILENO, F_SETFL, Flags);
+  }
+
+private:
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the POSIX interface
+  int Flags = ::fcntl(STDOUT_FILENO, F_GETFL);
+};
+
 // Build the program in Folder, run it and return its exit code. The exit code
 // has no meaning when Signals then has a signal.
 std::expected<int, SetupError> runProgram(const ir::Module &Program,
@@ -315,6 +339,7 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
                                          Run->Arguments.end());
   std::string Message;
   bool CannotStart = false;
+  StdoutSettings KeepSettings;
   // ExecuteAndWait cannot tell the exit codes 126 and 127 of the program from
   // a program that did not start, so gurat waits for the program itself.
   llvm::sys::ProcessInfo Process = llvm::sys::ExecuteNoWait(

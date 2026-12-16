@@ -181,6 +181,8 @@ A program on the board is different from a program on Linux:
 - The program uses semihosting: QEMU writes its output to stdout, and the exit
   code of `main` becomes the exit code of `gurat run`. The error output of the
   program also goes to stdout.
+- Semihosting also lets the program open, change and delete the files of your
+  computer, for example with `fopen` and `remove`. QEMU does not isolate them.
 - The program gets no input. A function that reads input, for example
   `getchar`, waits until you stop `gurat` with Ctrl-C.
 - The board has no operating system, so functions such as `system` and `fork`

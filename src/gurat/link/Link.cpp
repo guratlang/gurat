@@ -115,7 +115,9 @@ llvm::StringRef linkHelp(Target BuildTarget) {
            "build-essential)";
   return "this version of Gurat can call only the functions of the C library, "
          "and a function that needs an operating system does not work on "
-         "'mps2-an386'";
+         "'mps2-an386'; if a file is missing, build the Cortex-M libraries "
+         "again with 'sh scripts/build-cortex-m-libs.sh <folder>' in the Gurat "
+         "repository";
 }
 
 } // namespace

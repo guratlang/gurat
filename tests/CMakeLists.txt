@@ -109,6 +109,16 @@ if(GURAT_CORTEX_M_LIBS)
     LABELS mps2-an386
     PASS_REGULAR_EXPRESSION "^Hello\ninput\n$")
 
+  # QEMU changes the settings of its stdout. The next command must not get them,
+  # because it would lose output when the reader is slow.
+  add_test(NAME run-keeps-output-settings-mps2-an386
+    COMMAND "${GURAT_SH}" -c
+            "{ \"$1\" run \"$2\" --target mps2-an386; seq 100000; } | { sleep 1; wc -l; }"
+            sh $<TARGET_FILE:gurat> "${CMAKE_CURRENT_SOURCE_DIR}/run/hello.gur")
+  set_tests_properties(run-keeps-output-settings-mps2-an386 PROPERTIES
+    LABELS mps2-an386
+    PASS_REGULAR_EXPRESSION "^100001\n$")
+
   # The C library of the board declares functions that need an operating system,
   # but the program cannot link them.
   add_test(NAME run-needs-operating-system-mps2-an386
@@ -119,7 +129,7 @@ if(GURAT_CORTEX_M_LIBS)
   set_tests_properties(run-needs-operating-system-mps2-an386 PROPERTIES
     LABELS mps2-an386
     PASS_REGULAR_EXPRESSION
-    "undefined symbol: fork.*help: .* a function that needs an operating system does not work on 'mps2-an386'.*exit code 2")
+    "undefined symbol: fork.*help: .* a function that needs an operating system does not work on 'mps2-an386'. if a file is missing, .*build-cortex-m-libs.sh.*exit code 2")
 else()
   # This gurat does not know where the Cortex-M libraries are.
   add_test(NAME build-no-cortex-m-libs
