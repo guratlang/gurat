@@ -18,6 +18,7 @@
 #include "llvm/ADT/SmallString.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ADT/Twine.h"
+#include "llvm/Support/Errno.h"
 #include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/MemoryBuffer.h"
@@ -25,9 +26,14 @@
 #include "llvm/Support/Program.h"
 #include "llvm/Support/raw_ostream.h"
 
+#include <cerrno>
 #include <expected>
 #include <optional>
 #include <string>
+// POSIX gives strsignal only in this header, not in <cstring>.
+// NOLINTNEXTLINE(modernize-deprecated-headers): see above
+#include <string.h>
+#include <sys/wait.h>
 #include <system_error>
 #include <utility>
 
@@ -64,7 +70,6 @@ constexpr int ExitSuccess = 0;
 constexpr int ExitInputError = 1;
 constexpr int ExitSetupError = 2;
 
-// The extension of Gurat source files.
 constexpr llvm::StringLiteral SourceExtension = ".gur";
 
 int fail(const SetupError &Error) {
@@ -106,7 +111,8 @@ public:
   ~TemporaryFolder() {
     if (FolderPath.empty())
       return;
-    if (std::error_code EC = fs::remove_directories(FolderPath))
+    if (std::error_code EC =
+            fs::remove_directories(FolderPath, /*IgnoreErrors=*/false))
       llvm::errs() << "warning: " << pathError("remove", FolderPath, EC)
                    << "\n";
   }
@@ -152,18 +158,26 @@ std::expected<void, SetupError> makeProgram(const ir::Module &Program,
   return linkProgram(ObjectPath, ProgramPath);
 }
 
-// Make the folder for the output file. Also find the problems that LLD shows
-// only after the compiler did all its work.
-std::error_code prepareOutputPath(llvm::StringRef OutputPath) {
-  if (fs::is_directory(OutputPath))
-    return std::make_error_code(std::errc::is_a_directory);
+// Make the folder for the output file. Also find the usual problems with the
+// path here, because the errors of LLD do not tell the user what to do.
+std::expected<void, std::error_code>
+prepareOutputPath(llvm::StringRef OutputPath) {
+  if (fs::is_directory(OutputPath) || path::is_separator(OutputPath.back()))
+    return std::unexpected(std::make_error_code(std::errc::is_a_directory));
+  // A device such as /dev/null needs no new file in its folder.
+  if (fs::exists(OutputPath) && !fs::is_regular_file(OutputPath))
+    return {};
   llvm::StringRef Parent = path::parent_path(OutputPath);
   if (Parent.empty())
-    return {};
-  if (std::error_code EC = fs::create_directories(Parent))
-    return EC;
+    Parent = ".";
+  // The umask of the user limits the permissions, the same as for mkdir.
+  if (std::error_code EC = fs::create_directories(
+          Parent, /*IgnoreExisting=*/true, fs::perms::all_all))
+    return std::unexpected(EC);
   if (!fs::is_directory(Parent))
-    return std::make_error_code(std::errc::not_a_directory);
+    return std::unexpected(std::make_error_code(std::errc::not_a_directory));
+  if (std::error_code EC = fs::access(Parent, fs::AccessMode::Write))
+    return std::unexpected(EC);
   return {};
 }
 
@@ -178,9 +192,11 @@ std::expected<void, SetupError> buildProgram(const ir::Module &Program,
         .Message = "the output file '" + OutputPath + "' is the source file",
         .Help = "give a different path with '-o'",
     });
-  if (std::error_code EC = prepareOutputPath(OutputPath))
-    return std::unexpected(
-        SetupError{.Message = pathError("write", OutputPath, EC), .Help = ""});
+  if (auto Prepared = prepareOutputPath(OutputPath); !Prepared)
+    return std::unexpected(SetupError{
+        .Message = pathError("write", OutputPath, Prepared.error()),
+        .Help = "",
+    });
   return makeProgram(Program, Folder, OutputPath);
 }
 
@@ -193,25 +209,42 @@ std::expected<int, SetupError> runProgram(const ir::Module &Program,
     return std::unexpected(Made.error());
   std::string Message;
   bool CannotStart = false;
-  int ExitCode = llvm::sys::ExecuteAndWait(
+  // ExecuteAndWait cannot tell the exit codes 126 and 127 of the program from
+  // a program that did not start, so gurat waits for the program itself.
+  llvm::sys::ProcessInfo Process = llvm::sys::ExecuteNoWait(
       ProgramPath, {ProgramPath}, /*Env=*/std::nullopt, /*Redirects=*/{},
-      /*SecondsToWait=*/0, /*MemoryLimit=*/0, &Message, &CannotStart);
+      /*MemoryLimit=*/0, &Message, &CannotStart);
   if (CannotStart)
     return std::unexpected(SetupError{
         .Message = "cannot run the program: " + Message,
         .Help = "make sure that programs can run in the folder in "
                 "TMPDIR",
     });
+  int Status = 0;
+  if (llvm::sys::RetryAfterSignal(-1, ::waitpid, Process.Pid, &Status, 0) == -1)
+    return std::unexpected(SetupError{
+        .Message = "cannot wait for the program: " +
+                   std::error_code(errno, std::generic_category()).message(),
+        .Help = "",
+    });
+  // NOLINTBEGIN(misc-include-cleaner): glibc also has the status macros in
+  // <stdlib.h>, and the check finds only that header.
   // A signal stopped the program, so there is no exit code.
-  if (ExitCode < 0) {
-    llvm::errs() << "error: the program stopped: " << Message << "\n";
+  if (WIFSIGNALED(Status)) {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): gurat has only one thread here
+    const char *Reason = ::strsignal(WTERMSIG(Status));
+    llvm::errs() << "error: the program stopped: " << Reason << "\n";
     return ExitInputError;
   }
-  return ExitCode;
+  return WEXITSTATUS(Status);
+  // NOLINTEND(misc-include-cleaner)
 }
 
 int buildOrRun(const CommandLine &Command) {
-  if (!llvm::StringRef(Command.InputPath).ends_with(SourceExtension))
+  // The program gets its name from the source file, so a name that is only an
+  // extension is not possible.
+  llvm::StringRef InputName = path::filename(Command.InputPath);
+  if (!InputName.ends_with(SourceExtension) || InputName == SourceExtension)
     return fail({
         .Message = "'" + Command.InputPath + "' is not a Gurat source file",
         .Help = "the name of a source file ends with '.gur'",

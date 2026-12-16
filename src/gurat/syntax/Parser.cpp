@@ -7,10 +7,10 @@
 #include "gurat/syntax/Lexer.h"
 #include "gurat/syntax/Token.h"
 
-#include "llvm/ADT/APInt.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ADT/Twine.h"
 
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <utility>
@@ -40,7 +40,7 @@ private:
   std::expected<void, Diagnostic> expectStatementEnd();
 
   [[nodiscard]] std::unexpected<Diagnostic>
-  expected(llvm::StringRef What) const {
+  makeExpectedError(llvm::StringRef What) const {
     return std::unexpected(Diagnostic{
         .Range = Current.Range,
         .Message = ("expected " + What).str(),
@@ -56,7 +56,7 @@ private:
 std::expected<Token, Diagnostic> Parser::expect(TokenKind Kind,
                                                 llvm::StringRef What) {
   if (Current.Kind != Kind)
-    return expected(What);
+    return makeExpectedError(What);
   return advance();
 }
 
@@ -76,11 +76,15 @@ std::expected<ast::ReturnStatement, Diagnostic> Parser::parseReturn() {
   };
   if (Current.Kind == TokenKind::IntegerLiteral) {
     Token Literal = advance();
-    Return.Value = ast::IntegerLiteral{
+    ast::IntegerLiteral Number = {
         .Range = Literal.Range,
-        .Value = llvm::APInt(llvm::APInt::getBitsNeeded(Literal.Text, 10),
-                             Literal.Text, 10),
+        .Value = std::nullopt,
     };
+    std::uint64_t Value = 0;
+    // getAsInteger gives true when the number does not fit.
+    if (!Literal.Text.getAsInteger(/*Radix=*/10, Value))
+      Number.Value = Value;
+    Return.Value = Number;
   }
   if (auto End = expectStatementEnd(); !End)
     return std::unexpected(End.error());
@@ -114,7 +118,7 @@ std::expected<ast::Function, Diagnostic> Parser::parseFunction() {
     auto Return = parseReturn();
     if (!Return)
       return std::unexpected(Return.error());
-    Function.Body.push_back(std::move(*Return));
+    Function.Body.push_back(*Return);
   }
   auto Brace = expect(TokenKind::RightBrace, "a statement or `}`");
   if (!Brace)

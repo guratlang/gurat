@@ -8,10 +8,10 @@
 
 #include "gurat/diagnostics/Diagnostic.h"
 
-#include "llvm/ADT/APInt.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/raw_ostream.h"
 
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -23,18 +23,20 @@ struct Name {
   llvm::StringRef Text;
 };
 
-/// An integer literal. The value has as many bits as the digits need, so
-/// that semantic analysis can tell when it is too large.
+/// An integer literal. It is never negative.
 struct IntegerLiteral {
   SourceRange Range;
-  llvm::APInt Value;
+  /// No value when the number does not fit in 64 bits.
+  std::optional<std::uint64_t> Value;
 };
 
+/// A `return`, with or without a value.
 struct ReturnStatement {
   SourceRange Range;
   std::optional<IntegerLiteral> Value;
 };
 
+/// A function with its body.
 struct Function {
   Name FunctionName;
   /// No value when the function has no return type.
@@ -44,6 +46,7 @@ struct Function {
   SourceRange BodyEnd;
 };
 
+/// The full content of one source file.
 struct File {
   std::vector<Function> Functions;
 };

@@ -15,6 +15,8 @@ namespace gurat {
 /// What semantic analysis knows about one function.
 struct FunctionInfo {
   Type ReturnType = Type::None;
+  /// The program starts at this function.
+  bool IsMain = false;
 };
 
 /// The results of semantic analysis, one entry for each declaration.

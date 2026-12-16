@@ -19,7 +19,7 @@ ir::Constant lowerLiteral(const ast::IntegerLiteral &Literal) {
   // Semantic analysis checked that the value fits in an i32.
   return {
       .ValueType = Type::I32,
-      .Value = static_cast<std::int32_t>(Literal.Value.getZExtValue()),
+      .Value = static_cast<std::int32_t>(Literal.Value.value_or(0)),
   };
 }
 
@@ -27,11 +27,11 @@ ir::Function lowerFunction(const ast::Function &Function,
                            const FunctionInfo &Info) {
   // The C start-up code calls main and uses its result as the exit code. A
   // main with no return type exits with 0.
-  bool ExitsWithZero =
-      Function.FunctionName.Text == "main" && Info.ReturnType == Type::None;
+  bool ExitsWithZero = Info.IsMain && Info.ReturnType == Type::None;
   ir::Function Result = {
       .Name = Function.FunctionName.Text.str(),
       .ReturnType = ExitsWithZero ? Type::I32 : Info.ReturnType,
+      .IsEntry = Info.IsMain,
       .Blocks = {},
   };
   ir::Block Entry;

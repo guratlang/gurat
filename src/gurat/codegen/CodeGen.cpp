@@ -51,15 +51,16 @@ makeTargetMachine() {
                    HostTriple.str() + ") yet",
         .Help = "use Linux on x86-64",
     });
-  llvm::InitializeNativeTarget();
-  llvm::InitializeNativeTargetAsmPrinter();
+  // The two functions give true when LLVM does not have the target.
+  bool IsMissing = llvm::InitializeNativeTarget() ||
+                   llvm::InitializeNativeTargetAsmPrinter();
   std::string LookupError;
   const llvm::Target *Target =
       llvm::TargetRegistry::lookupTarget(HostTriple, LookupError);
-  if (Target == nullptr)
+  if (IsMissing || Target == nullptr)
     return std::unexpected(SetupError{
-        .Message = LookupError,
-        .Help = "use an LLVM that supports x86-64",
+        .Message = "LLVM cannot make programs for " + HostTriple.str(),
+        .Help = "build gurat with an LLVM that supports x86-64",
     });
   // The CPU and the relocation model are the defaults of Clang, so that the
   // program runs on each x86-64 machine and links as a PIE.
@@ -82,17 +83,18 @@ void generateFunction(const ir::Function &Function, llvm::Module &Result) {
   llvm::LLVMContext &Context = Result.getContext();
   auto *Type = llvm::FunctionType::get(llvmType(Function.ReturnType, Context),
                                        /*isVarArg=*/false);
-  // Only the C start-up code calls into the program, and it calls main. All
-  // other functions stay local, so that their names cannot replace a function
-  // of the C library or the start-up files.
-  auto Linkage = Function.Name == "main" ? llvm::GlobalValue::ExternalLinkage
-                                         : llvm::GlobalValue::InternalLinkage;
+  // The C start-up code calls only the entry function. All other functions stay
+  // local, so that their names cannot replace a function of the C library or
+  // the start-up files.
+  auto Linkage = Function.IsEntry ? llvm::GlobalValue::ExternalLinkage
+                                  : llvm::GlobalValue::InternalLinkage;
   auto *Generated =
       llvm::Function::Create(Type, Linkage, Function.Name, Result);
   // Gurat has no exceptions.
   Generated->setDoesNotThrow();
   for (const ir::Block &Block : Function.Blocks) {
-    llvm::IRBuilder<> Builder(llvm::BasicBlock::Create(Context, "", Generated));
+    llvm::IRBuilder<> Builder(
+        llvm::BasicBlock::Create(Context, /*Name=*/"", Generated));
     if (const auto &Value = Block.Terminator.Value)
       Builder.CreateRet(
           Builder.getInt32(static_cast<std::uint32_t>(Value->Value)));

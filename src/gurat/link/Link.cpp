@@ -14,6 +14,9 @@
 #include "clang/Frontend/TextDiagnosticPrinter.h"
 #include "lld/Common/Driver.h"
 #include "llvm/ADT/StringRef.h"
+#include "llvm/ADT/Twine.h"
+#include "llvm/Support/CrashRecoveryContext.h"
+#include "llvm/Support/Path.h"
 // The default argument of the Clang driver needs the full type.
 #include "llvm/Support/VirtualFileSystem.h" // IWYU pragma: keep
 #include "llvm/Support/raw_ostream.h"
@@ -24,10 +27,22 @@
 #include <string>
 #include <vector>
 
-// The ELF linker of LLD.
 LLD_HAS_DRIVER(elf)
 
 using namespace gurat;
+
+namespace {
+
+// Clang and LLD read a word that starts with '-' as an option, and LLD reads
+// a word that starts with '@' as a file with more arguments. "./" in front of
+// a relative path makes sure that it is only a path.
+std::string makePathArgument(llvm::StringRef FilePath) {
+  if (llvm::sys::path::is_absolute(FilePath))
+    return FilePath.str();
+  return ("./" + FilePath).str();
+}
+
+} // namespace
 
 std::expected<void, SetupError>
 gurat::linkProgram(llvm::StringRef ObjectPath, llvm::StringRef ProgramPath) {
@@ -40,14 +55,14 @@ gurat::linkProgram(llvm::StringRef ObjectPath, llvm::StringRef ProgramPath) {
                                        &Printer, /*ShouldOwnClient=*/false);
   clang::driver::Driver Driver(
       GURAT_CLANG_PATH, llvm::sys::getDefaultTargetTriple(), Diagnostics);
-  std::string Object = ObjectPath.str();
-  std::string Output = ProgramPath.str();
+  std::string Object = makePathArgument(ObjectPath);
+  std::string Output = makePathArgument(ProgramPath);
   std::unique_ptr<clang::driver::Compilation> Compilation(
       Driver.BuildCompilation(
           {GURAT_CLANG_PATH, Object.c_str(), "-o", Output.c_str()}));
 
   SetupError LinkError = {
-      .Message = "cannot link '" + Output + "'",
+      .Message = "cannot link '" + ProgramPath.str() + "'",
       .Help = "if a C library file is missing, install the C development "
               "files (Arch Linux: base-devel, Ubuntu: build-essential)",
   };
@@ -60,8 +75,12 @@ gurat::linkProgram(llvm::StringRef ObjectPath, llvm::StringRef ProgramPath) {
   const clang::driver::Command &Command = *Compilation->getJobs().begin();
   Arguments.insert(Arguments.end(), Command.getArguments().begin(),
                    Command.getArguments().end());
+  // LLD writes the output through a memory map, so a full disk gives a signal.
+  // The crash recovery changes the signal into an error.
+  llvm::CrashRecoveryContext::Enable();
   lld::Result Result = lld::lldMain(Arguments, llvm::outs(), llvm::errs(),
                                     {{.f = lld::Gnu, .d = &lld::elf::link}});
+  llvm::CrashRecoveryContext::Disable();
   if (Result.retCode != 0)
     return std::unexpected(LinkError);
   return {};

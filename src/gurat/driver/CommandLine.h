@@ -13,6 +13,7 @@
 
 namespace gurat {
 
+/// What the user wants gurat to do.
 enum class Action : std::uint8_t { ShowHelp, ShowVersion, Build, Run };
 
 /// A compiler stage that the hidden option --dump can print.

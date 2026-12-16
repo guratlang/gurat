@@ -15,7 +15,10 @@ void gurat::ast::dump(llvm::raw_ostream &OS, const File &Tree) {
       OS << "    Return\n";
       if (Return.Value) {
         OS << "      IntegerLiteral ";
-        Return.Value->Value.print(OS, /*isSigned=*/false);
+        if (const auto &Value = Return.Value->Value)
+          OS << *Value;
+        else
+          OS << "too large";
         OS << "\n";
       }
     }

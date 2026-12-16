@@ -5,6 +5,18 @@ add_test(NAME golden-native
   COMMAND golden-runner --target native --gurat $<TARGET_FILE:gurat>
           "${CMAKE_CURRENT_SOURCE_DIR}/golden")
 
+find_program(GURAT_SH sh REQUIRED)
+
+# Programs that exit with 126 or 127. The golden runner cannot test them: the
+# LLVM function that it uses reports these two codes as a program that did not
+# start. So the shell compares the exit code.
+foreach(Code 126 127)
+  add_test(NAME run-exit-code-${Code}
+    COMMAND "${GURAT_SH}" -c "\"$1\" run \"$2\"; test $? -eq ${Code}" sh
+            $<TARGET_FILE:gurat>
+            "${CMAKE_CURRENT_SOURCE_DIR}/run/exit-code-${Code}.gur")
+endforeach()
+
 # Tests of the runner itself. They use the shell as the program under test,
 # so that each test can make the output that it needs with a small script.
 # Each test runs the runner on a folder of example tests and checks the exit
@@ -17,7 +29,6 @@ add_test(NAME golden-native
 # With BLESSED, the test runs the runner on a copy of the tests, checks the
 # expected files against BLESSED, and runs the runner again (see
 # CheckRunner.cmake).
-find_program(GURAT_SH sh REQUIRED)
 function(add_runner_test Name)
   cmake_parse_arguments(PARSE_ARGV 1 Arg ""
     "TESTS;EXPECTED;EXIT;BLESSED;EXPECTED_AFTER" "OPTIONS")

@@ -11,6 +11,7 @@
 
 namespace gurat {
 
+/// The kinds of words and marks in the source text.
 enum class TokenKind : std::uint8_t {
   Identifier,
   IntegerLiteral,
@@ -28,6 +29,7 @@ enum class TokenKind : std::uint8_t {
   Unknown,
 };
 
+/// One word or mark of the source text.
 struct Token {
   TokenKind Kind = TokenKind::EndOfFile;
   SourceRange Range;

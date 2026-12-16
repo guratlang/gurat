@@ -1,0 +1,1 @@
+error: cannot write 'out/': Is a directory

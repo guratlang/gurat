@@ -9,7 +9,9 @@
 #include "llvm/ADT/StringRef.h"
 #include "llvm/ADT/StringSet.h"
 
+#include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -18,6 +20,9 @@
 using namespace gurat;
 
 namespace {
+
+// The program starts at the function with this name.
+constexpr llvm::StringLiteral MainName = "main";
 
 class Analyzer {
 public:
@@ -50,8 +55,9 @@ void Analyzer::checkReturn(const ast::ReturnStatement &Return,
     report(Return.Range, "this `return` needs a value of type `i32`");
     return;
   }
-  // A literal is never negative, so it has 31 bits of an i32.
-  if (Return.Value->Value.getActiveBits() > 31)
+  constexpr std::uint64_t LargestI32 = std::numeric_limits<std::int32_t>::max();
+  const std::optional<std::uint64_t> &Value = Return.Value->Value;
+  if (!Value || *Value > LargestI32)
     report(Return.Value->Range, "this number is too large for `i32` (the "
                                 "largest value is 2147483647)");
 }
@@ -67,7 +73,10 @@ void Analyzer::analyzeFunction(const ast::Function &Function) {
     }
     ReturnType = Type::I32;
   }
-  Info.Functions.push_back({.ReturnType = ReturnType});
+  Info.Functions.push_back({
+      .ReturnType = ReturnType,
+      .IsMain = Function.FunctionName.Text == MainName,
+  });
   for (const ast::ReturnStatement &Return : Function.Body)
     checkReturn(Return, ReturnType);
   if (ReturnType != Type::None && Function.Body.empty())
@@ -86,7 +95,7 @@ Analyzer::analyzeFile(const ast::File &Tree) {
              "there is more than one function `" + Name.Text.str() + "`");
     analyzeFunction(Function);
   }
-  if (!Names.contains("main"))
+  if (!Names.contains(MainName))
     report(SourceRange(), "there is no function `main`");
   if (!Errors.empty())
     return std::unexpected(std::move(Errors));

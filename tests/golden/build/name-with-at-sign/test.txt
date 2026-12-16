@@ -1,0 +1,2 @@
+args: build @prog.gur
+expect-file: @prog

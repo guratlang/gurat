@@ -34,13 +34,17 @@ struct Block {
   Return Terminator;
 };
 
+/// A function with its instructions.
 struct Function {
   std::string Name;
   Type ReturnType = Type::None;
+  /// The program starts at this function. Its result is the exit code.
+  bool IsEntry = false;
   /// The function starts at the first block.
   std::vector<Block> Blocks;
 };
 
+/// A full program.
 struct Module {
   std::vector<Function> Functions;
 };
