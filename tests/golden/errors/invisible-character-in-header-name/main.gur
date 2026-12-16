@@ -1,0 +1,8 @@
+import c "na​me"
+
+fn main() {
+    shot("Hello")
+}
+
+fn whisper() {
+}

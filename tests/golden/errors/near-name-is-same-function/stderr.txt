@@ -1,0 +1,23 @@
+error[E0001]: unknown name `printf`
+ --> main.gur:6:5
+  |
+6 |     printf("Hello")
+  |     ^^^^^^ no function, variable or type has this name
+  |
+help: declare it, or import the C header that declares it
+
+error[E0001]: unknown name `helpr`
+  --> main.gur:10:5
+   |
+10 |     helpr()
+   |     ^^^^^ no function, variable or type has this name
+   |
+help: declare it, or import the C header that declares it
+
+error[E0001]: unknown name `mainn`
+  --> main.gur:11:5
+   |
+11 |     mainn()
+   |     ^^^^^ no function, variable or type has this name
+   |
+help: declare it, or import the C header that declares it

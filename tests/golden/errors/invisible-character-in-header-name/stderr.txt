@@ -1,0 +1,15 @@
+error[E0001]: unknown name `shot`
+ --> main.gur:4:5
+  |
+4 |     shot("Hello")
+  |     ^^^^ no function, variable or type has this name
+  |
+help: did you mean `shout` (from "na�me")?
+
+error: the C header `na�me` already has a function `whisper`
+ --> main.gur:7:4
+  |
+7 | fn whisper() {
+  |    ^^^^^^^
+  |
+help: give your function a different name

@@ -1,0 +1,21 @@
+import c "stdio.h"
+
+fn main() {
+    mixz()
+    putx()
+}
+
+fn mixd() {
+}
+
+fn mixa() {
+}
+
+fn mixc() {
+}
+
+fn mixb() {
+}
+
+fn putz() {
+}

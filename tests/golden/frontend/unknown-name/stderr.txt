@@ -1,7 +1,7 @@
-error: unknown name `zzz`
+error[E0001]: unknown name `zzz`
  --> main.gur:2:5
   |
 2 |     zzz()
-  |     ^^^
+  |     ^^^ no function, variable or type has this name
   |
 help: declare it, or import the C header that declares it

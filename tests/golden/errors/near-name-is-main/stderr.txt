@@ -1,0 +1,7 @@
+error[E0001]: unknown name `min`
+ --> main.gur:6:5
+  |
+6 |     min(1, 2)
+  |     ^^^ no function, variable or type has this name
+  |
+help: declare it, or import the C header that declares it

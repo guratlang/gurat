@@ -21,6 +21,7 @@ add_executable(gurat
   ir/Type.cpp
   link/Link.cpp
   sema/Sema.cpp
+  support/EditDistance.cpp
   support/Utf8.cpp
   syntax/Ast.cpp
   syntax/Lexer.cpp

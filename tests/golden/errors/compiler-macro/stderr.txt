@@ -1,7 +1,7 @@
-error: unknown name `linux`
+error[E0001]: unknown name `linux`
  --> main.gur:4:12
   |
 4 |     return linux
-  |            ^^^^^
+  |            ^^^^^ no function, variable or type has this name
   |
 help: declare it, or import the C header that declares it

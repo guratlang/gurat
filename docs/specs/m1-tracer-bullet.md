@@ -145,6 +145,15 @@ help: did you mean `puts` (from "stdio.h")?
 ```
 
 - The nearest name: the name in scope (Gurat declarations and imported C functions) with the smallest edit distance, if the distance is 2 or less and less than half the length of the name. When there is no near name, the help line is: `help: declare it, or import the C header that declares it`.
+  - One edit adds, removes or changes one letter, or swaps two letters that are side by side. So `ptus` is near to `puts`. No edit goes between two letters after a swap. The length is the length of the name that the user wrote.
+  - When two names have the same distance, a Gurat function comes before a C function. Then the alphabet decides.
+  - The near name is never `main` or the function that contains the unknown name. M1 has no conditions, so a function that calls itself never ends.
+  - When one of these two names, or a C name that M1 cannot import, is nearer than all other names, there is no near name. For example, `fprint` is nearest to `fprintf`, so `dprintf` is not a good help.
+  - A C name that starts with `_` is near only to a name that also starts with `_`. For example, `_exit` does not write the buffered output, so it must not replace `exit`.
+  - The help line gives the header only for a C function: ``help: did you mean `helper`?`` for a Gurat function.
+- An unknown type (for example `fn main() -> int`) has its own error with no code yet. The M2 spec gives it a code.
+- A type in an expression (for example `i32(5)`) gives the "not supported yet" error, not E0001, because the name exists.
+- When the compiler cannot read a C header, it shows the error of the import, but no E0001, because each unknown name can come from that header.
 - Error codes have the form `E` and four digits. A code never changes its meaning and is never used again for a different error. The meaning of a code is a public interface; the message text is not (R8.1).
 - The compiler has one error code list (a hot file, see "Hot files" in the Project choices of the proposal). Each entry has the code, a short title and an explanation text. M1 adds E0001. `gurat explain` (later) reads this list.
 - Syntax errors and "not supported yet" errors in M1 have the same layout (location, source line, mark, `help:` line), but no code yet. The M2 spec gives them codes.

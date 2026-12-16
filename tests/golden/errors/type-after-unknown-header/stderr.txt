@@ -1,0 +1,15 @@
+error: cannot find the C header `no-such-header.h`
+ --> main.gur:1:10
+  |
+1 | import c "no-such-header.h"
+  |          ^^^^^^^^^^^^^^^^^^
+  |
+help: correct the name, or install the package that has this header
+
+error: a type in an expression is not supported yet
+ --> main.gur:4:12
+  |
+4 |     return i32(5)
+  |            ^^^
+  |
+help: this version of Gurat has only the type `i32`, and only as a return type

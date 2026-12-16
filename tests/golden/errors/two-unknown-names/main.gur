@@ -1,0 +1,7 @@
+import c "stdio.h"
+
+fn main() -> i32 {
+    put("Hello from Gurat")
+    zzz()
+    return 0
+}

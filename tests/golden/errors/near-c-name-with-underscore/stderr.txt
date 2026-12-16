@@ -1,0 +1,15 @@
+error[E0001]: unknown name `exit`
+ --> main.gur:4:5
+  |
+4 |     exit(3)
+  |     ^^^^ no function, variable or type has this name
+  |
+help: declare it, or import the C header that declares it
+
+error[E0001]: unknown name `_exti`
+ --> main.gur:5:5
+  |
+5 |     _exti(3)
+  |     ^^^^^ no function, variable or type has this name
+  |
+help: did you mean `_exit` (from "unistd.h")?

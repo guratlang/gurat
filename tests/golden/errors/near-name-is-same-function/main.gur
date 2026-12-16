@@ -1,0 +1,18 @@
+fn main() {
+    print()
+}
+
+fn print() {
+    printf("Hello")
+}
+
+fn helper() {
+    helpr()
+    mainn()
+}
+
+fn helped() {
+}
+
+fn mainly() {
+}

@@ -1,0 +1,7 @@
+fn main() {
+    other()
+}
+
+fn other() {
+    min(1, 2)
+}

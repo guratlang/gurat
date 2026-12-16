@@ -1,0 +1,31 @@
+error[E0001]: unknown name `ab`
+ --> main.gur:2:5
+  |
+2 |     ab()
+  |     ^^ no function, variable or type has this name
+  |
+help: declare it, or import the C header that declares it
+
+error[E0001]: unknown name `abcd`
+ --> main.gur:3:5
+  |
+3 |     abcd()
+  |     ^^^^ no function, variable or type has this name
+  |
+help: declare it, or import the C header that declares it
+
+error[E0001]: unknown name `abcde`
+ --> main.gur:4:5
+  |
+4 |     abcde()
+  |     ^^^^^ no function, variable or type has this name
+  |
+help: did you mean `abcxy`?
+
+error[E0001]: unknown name `abcdefgh`
+ --> main.gur:5:5
+  |
+5 |     abcdefgh()
+  |     ^^^^^^^^ no function, variable or type has this name
+  |
+help: declare it, or import the C header that declares it
