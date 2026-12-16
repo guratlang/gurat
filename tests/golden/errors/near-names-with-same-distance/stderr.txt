@@ -1,0 +1,15 @@
+error[E0001]: unknown name `mixz`
+ --> main.gur:4:5
+  |
+4 |     mixz()
+  |     ^^^^ no function, variable or type has this name
+  |
+help: did you mean `mixa`?
+
+error[E0001]: unknown name `putx`
+ --> main.gur:5:5
+  |
+5 |     putx()
+  |     ^^^^ no function, variable or type has this name
+  |
+help: did you mean `putz`?

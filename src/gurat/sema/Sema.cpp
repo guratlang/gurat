@@ -4,6 +4,7 @@
 
 #include "gurat/cimport/CImport.h"
 #include "gurat/diagnostics/Diagnostic.h"
+#include "gurat/diagnostics/ErrorCodes.h"
 #include "gurat/ir/Type.h"
 #include "gurat/support/Utf8.h"
 #include "gurat/syntax/Ast.h"
@@ -18,12 +19,14 @@
 #include "llvm/Support/ErrorHandling.h"
 #include "llvm/Support/FormatVariadic.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <limits>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -104,6 +107,11 @@ private:
   // names.
   bool reportUnsupportedCName(const ast::Name &Name);
 
+  void reportUnknownName(const ast::Name &Name);
+  // Find the function whose name is most like an unknown name. Give an empty
+  // name when no name is near.
+  [[nodiscard]] llvm::StringRef findNearestName(llvm::StringRef Name) const;
+
   // Find a function, or give no value after an error.
   std::optional<Signature> findFunction(const ast::Name &Name);
 
@@ -149,6 +157,52 @@ bool Analyzer::reportUnsupportedCName(const ast::Name &Name) {
   return true;
 }
 
+llvm::StringRef Analyzer::findNearestName(llvm::StringRef Name) const {
+  // A short name is near to too many names, so the distance must also be less
+  // than half the length of the name.
+  auto Limit =
+      static_cast<unsigned>(std::min<std::size_t>(2, (Name.size() - 1) / 2));
+  // The smallest match wins. When two names have the same distance, a Gurat
+  // function comes before a C function, and then the alphabet decides.
+  using Match = std::tuple<unsigned, bool, llvm::StringRef>;
+  std::optional<Match> Nearest;
+  auto Compare = [&](llvm::StringRef Candidate, bool IsC) {
+    unsigned Distance = Name.edit_distance(
+        Candidate, /*AllowReplacements=*/true, /*MaxEditDistance=*/Limit);
+    if (Distance > Limit)
+      return;
+    Match New(Distance, IsC, Candidate);
+    if (!Nearest || New < *Nearest)
+      Nearest = New;
+  };
+  // A program that calls its own `main` is almost never correct.
+  for (llvm::StringRef Candidate : Functions.keys())
+    if (Candidate != MainName)
+      Compare(Candidate, /*IsC=*/false);
+  for (llvm::StringRef Candidate : Info.CDeclarations.Functions.keys())
+    Compare(Candidate, /*IsC=*/true);
+  return Nearest ? std::get<llvm::StringRef>(*Nearest) : llvm::StringRef();
+}
+
+void Analyzer::reportUnknownName(const ast::Name &Name) {
+  std::string Help = "declare it, or import the C header that declares it";
+  if (llvm::StringRef Nearest = findNearestName(Name.Text); !Nearest.empty()) {
+    Help = ("did you mean `" + Nearest + "`").str();
+    if (auto Header = CFunctionHeaders.find(Nearest);
+        Header != CFunctionHeaders.end())
+      Help += (" (from \"" + Header->second + "\")").str();
+    Help += '?';
+  }
+  const ErrorCode &Code = error_codes::UnknownName;
+  Errors.push_back({
+      .Code = &Code,
+      .Range = Name.Range,
+      .Message = (Code.Title + " `" + Name.Text + "`").str(),
+      .Label = "no function, variable or type has this name",
+      .Help = std::move(Help),
+  });
+}
+
 std::optional<Signature> Analyzer::findFunction(const ast::Name &Name) {
   if (auto Entry = Functions.find(Name.Text); Entry != Functions.end())
     return Entry->second;
@@ -157,8 +211,7 @@ std::optional<Signature> Analyzer::findFunction(const ast::Name &Name) {
     return Entry->second.Type;
   // The wrong name of a header must not give an error for each of its names.
   if (!reportUnsupportedCName(Name) && !HasUnknownCHeader)
-    report(Name.Range, "unknown name `" + Name.Text.str() + "`",
-           "declare it, or import the C header that declares it");
+    reportUnknownName(Name);
   return std::nullopt;
 }
 

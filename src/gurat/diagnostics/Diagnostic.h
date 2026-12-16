@@ -6,6 +6,8 @@
 #ifndef GURAT_DIAGNOSTICS_DIAGNOSTIC_H
 #define GURAT_DIAGNOSTICS_DIAGNOSTIC_H
 
+#include "gurat/diagnostics/ErrorCodes.h"
+
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/raw_ostream.h"
@@ -25,15 +27,20 @@ struct SourceRange {
 
 /// One error in the source code of the user.
 struct Diagnostic {
+  /// Points to an entry of the error code list. Null when the error has no code
+  /// yet.
+  const ErrorCode *Code = nullptr;
   /// No value when the error is about the full file.
   std::optional<SourceRange> Range;
   std::string Message;
+  /// A short text after the mark. No value when the mark needs no text.
+  std::optional<std::string> Label = std::nullopt;
   /// What the user can do next.
   std::string Help;
 };
 
-/// Write errors, each with its position, the source line, a mark below the
-/// range and a help line. Text is the full source text of the file.
+/// Write errors, each with its code, its position, the source line, a mark
+/// below the range and a help line. Text is the full source text of the file.
 void printDiagnostics(llvm::raw_ostream &OS, llvm::StringRef FilePath,
                       llvm::StringRef Text,
                       llvm::ArrayRef<Diagnostic> Diagnostics);

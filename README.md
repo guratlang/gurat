@@ -59,6 +59,20 @@ error: `let` is not supported yet
 help: this is a limit of this version of Gurat: a function can only call functions and return a whole number
 ```
 
+An error with a code, for example `E0001`, has the same meaning in all
+versions. For an unknown name, the help line gives the nearest name:
+
+```console
+$ gurat run hello.gur
+error[E0001]: unknown name `put`
+ --> hello.gur:4:5
+  |
+4 |     put("Hello from Gurat")
+  |     ^^^ no function, variable or type has this name
+  |
+help: did you mean `puts` (from "stdio.h")?
+```
+
 ## Build from source
 
 You need:

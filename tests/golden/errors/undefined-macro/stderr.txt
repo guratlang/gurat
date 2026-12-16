@@ -1,7 +1,7 @@
-error: unknown name `LIMIT`
+error[E0001]: unknown name `LIMIT`
  --> main.gur:4:12
   |
 4 |     return LIMIT
-  |            ^^^^^
+  |            ^^^^^ no function, variable or type has this name
   |
 help: declare it, or import the C header that declares it

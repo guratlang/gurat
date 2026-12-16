@@ -6,26 +6,26 @@ error: unknown type `seven`
   |
 help: this version of Gurat has only the type `i32`
 
-error: unknown name `one`
+error[E0001]: unknown name `one`
  --> main.gur:2:5
   |
 2 |     one(two())
-  |     ^^^
+  |     ^^^ no function, variable or type has this name
   |
 help: declare it, or import the C header that declares it
 
-error: unknown name `two`
+error[E0001]: unknown name `two`
  --> main.gur:2:9
   |
 2 |     one(two())
-  |         ^^^
+  |         ^^^ no function, variable or type has this name
   |
 help: declare it, or import the C header that declares it
 
-error: unknown name `three`
+error[E0001]: unknown name `three`
  --> main.gur:3:12
   |
 3 |     return three()
-  |            ^^^^^
+  |            ^^^^^ no function, variable or type has this name
   |
 help: declare it, or import the C header that declares it

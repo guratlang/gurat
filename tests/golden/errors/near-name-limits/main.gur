@@ -1,0 +1,18 @@
+fn main() {
+    ab()
+    abcd()
+    abcde()
+    abcdefgh()
+}
+
+fn ac() {
+}
+
+fn abxy() {
+}
+
+fn abcxy() {
+}
+
+fn abcdefxyz() {
+}

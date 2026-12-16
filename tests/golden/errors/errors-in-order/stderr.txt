@@ -1,8 +1,8 @@
-error: unknown name `first`
+error[E0001]: unknown name `first`
  --> main.gur:2:5
   |
 2 |     first()
-  |     ^^^^^
+  |     ^^^^^ no function, variable or type has this name
   |
 help: declare it, or import the C header that declares it
 
